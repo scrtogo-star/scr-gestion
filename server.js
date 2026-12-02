@@ -1194,7 +1194,7 @@ function buildPersonnelBadge(body, existing, user, req) {
     id: existing?.id || crypto.randomUUID(),
     userId: linkedUserId,
     employeeName,
-    employeePhoto: String(body.employeePhoto || linkedUser?.employeePhoto || existing?.employeePhoto || "").trim(),
+    employeePhoto: resolveUserPhotoInput(body.employeePhoto) || String(linkedUser?.employeePhoto || existing?.employeePhoto || "").trim(),
     matricule,
     functionTitle,
     employer: String(body.employer || existing?.employer || "SCR SARL").trim() || "SCR SARL",
@@ -2563,6 +2563,43 @@ function send(res, status, body, headers = {}) {
     ...headers
   });
   res.end(payload);
+}
+
+// Les photos d'employés (base64, jusqu'à ~600 Ko chacune) ne sont plus envoyées
+// dans les listes : on renvoie une adresse, la photo est servie à la demande.
+const USER_PHOTO_URL = /^\/api\/users\/([^/?#]+)\/photo(?:\?.*)?$/;
+
+function userPhotoUrl(row) {
+  if (!row?.employeePhoto) return "";
+  return `/api/users/${encodeURIComponent(row.id)}/photo?v=${encodeURIComponent(row.updatedAt || "")}`;
+}
+
+function withUserPhotoUrl(row) {
+  return { ...row, employeePhoto: userPhotoUrl(row) };
+}
+
+// Une adresse de photo renvoyée par le serveur revient telle quelle quand le
+// formulaire n'a pas changé la photo : on la remplace par la photo stockée.
+function resolveUserPhotoInput(value) {
+  const text = String(value || "").trim();
+  const match = text.match(USER_PHOTO_URL);
+  if (!match) return text;
+  return sqliteGet(`SELECT employeePhoto FROM users WHERE id = ${sqlValue(decodeURIComponent(match[1]))};`)?.employeePhoto || "";
+}
+
+function sendUserPhoto(res, dataUrl) {
+  const match = String(dataUrl || "").match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/);
+  if (!match) {
+    send(res, 404, { error: "Photo introuvable" });
+    return;
+  }
+  const buffer = Buffer.from(match[2], "base64");
+  res.writeHead(200, {
+    "Content-Type": match[1] === "image/jpg" ? "image/jpeg" : match[1],
+    "Content-Length": buffer.length,
+    "Cache-Control": "private, max-age=86400"
+  });
+  res.end(buffer);
 }
 
 function sendHtml(res, status, html) {
@@ -3978,11 +4015,14 @@ function nextClientRequestNumber() {
   return `DCL-${year}-${String(Number(row?.count || 0) + 1).padStart(4, "0")}`;
 }
 
+// Mot de passe temporaire imprévisible (l'ancien format n'avait que 9 000 possibilités).
 function temporaryClientPassword() {
-  const year = new Date().getFullYear();
-  const suffix = crypto.randomInt(1000, 9999);
-  return `Client@${year}-${suffix}`;
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  const core = Array.from({ length: 10 }, () => alphabet[crypto.randomInt(alphabet.length)]).join("");
+  return `Client@${new Date().getFullYear()}-${core}`;
 }
+
+const MIN_PASSWORD_LENGTH = 12;
 
 function normalizePortalRoleId(value) {
   const requested = String(value || "").trim();
@@ -4214,7 +4254,7 @@ async function handleClientPortalApi(req, res, user, url, pathname) {
       send(res, 400, { error: "Email client invalide." });
       return;
     }
-    if (providedPassword && providedPassword.length < 6) {
+    if (providedPassword && providedPassword.length < MIN_PASSWORD_LENGTH) {
       send(res, 400, { error: "Mot de passe trop court." });
       return;
     }
@@ -7364,13 +7404,24 @@ async function handleApi(req, res) {
       return;
     }
 
+    if (req.method === "GET" && USER_PHOTO_URL.test(pathname)) {
+      const photoUserId = decodeURIComponent(pathname.match(USER_PHOTO_URL)[1]);
+      if (isClientPortalUser(user)) {
+        send(res, 403, { error: "Accès réservé à SCR." });
+        return;
+      }
+      const row = sqliteGet(`SELECT employeePhoto FROM users WHERE id = ${sqlValue(photoUserId)};`);
+      sendUserPhoto(res, row?.employeePhoto);
+      return;
+    }
+
     if (pathname === "/api/users" && req.method === "GET") {
       if (!canAdminUsers(user)) {
         send(res, 403, { error: "Acces reserve a la direction" });
         return;
       }
       const users = sqliteAll("SELECT id, name, email, role, employeePhoto, matricule, functionTitle, active, createdAt, updatedAt FROM users ORDER BY active DESC, name ASC;");
-      send(res, 200, { users: users.map((item) => ({ ...item, active: Boolean(item.active), roleLabel: roleDefinition(item.role)?.label || roles[item.role] || item.role })) });
+      send(res, 200, { users: users.map((item) => ({ ...withUserPhotoUrl(item), active: Boolean(item.active), roleLabel: roleDefinition(item.role)?.label || roles[item.role] || item.role })) });
       return;
     }
 
@@ -7455,7 +7506,7 @@ async function handleApi(req, res) {
         WHERE id = ${sqlValue(targetId)};
       `);
       const updated = sqliteGet(`SELECT id, name, email, role, employeePhoto, matricule, functionTitle, active, createdAt, updatedAt FROM users WHERE id = ${sqlValue(targetId)};`);
-      send(res, 200, { user: { ...updated, active: Boolean(updated.active), roleLabel: roleDefinition(updated.role)?.label || updated.role } });
+      send(res, 200, { user: { ...withUserPhotoUrl(updated), active: Boolean(updated.active), roleLabel: roleDefinition(updated.role)?.label || updated.role } });
       return;
     }
 
@@ -7494,7 +7545,7 @@ async function handleApi(req, res) {
       addDossierEvent("user", targetId, user, "Desactivation compte utilisateur", `${target.name} - ${target.email}`);
       recordSecurityEvent(req, "user_deactivated", { user, success: true, detail: `${target.name} - ${target.email}` });
       const updated = sqliteGet(`SELECT id, name, email, role, employeePhoto, matricule, functionTitle, active, createdAt, updatedAt FROM users WHERE id = ${sqlValue(targetId)};`);
-      send(res, 200, { user: { ...updated, active: Boolean(updated.active), roleLabel: roleDefinition(updated.role)?.label || updated.role } });
+      send(res, 200, { user: { ...withUserPhotoUrl(updated), active: Boolean(updated.active), roleLabel: roleDefinition(updated.role)?.label || updated.role } });
       return;
     }
 
@@ -9634,14 +9685,14 @@ function validateUserPayload(body, requirePassword) {
   const roleRow = roleDefinition(role);
   if (!name || !email || !roleRow || !roleRow.active) throw new Error("Nom, courriel et role actif sont obligatoires");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Courriel invalide");
-  if (requirePassword && password.length < 6) throw new Error("Mot de passe requis, minimum 6 caracteres");
-  if (password && password.length < 6) throw new Error("Mot de passe trop court");
+  if (requirePassword && password.length < MIN_PASSWORD_LENGTH) throw new Error(`Mot de passe requis, minimum ${MIN_PASSWORD_LENGTH} caracteres`);
+  if (password && password.length < MIN_PASSWORD_LENGTH) throw new Error(`Mot de passe trop court (minimum ${MIN_PASSWORD_LENGTH} caracteres)`);
   return {
     name,
     email,
     role,
     password,
-    employeePhoto: String(body.employeePhoto || "").trim(),
+    employeePhoto: resolveUserPhotoInput(body.employeePhoto),
     matricule: normalizeMatricule(body.matricule || ""),
     functionTitle: String(body.functionTitle || "").trim(),
     active: body.active !== false

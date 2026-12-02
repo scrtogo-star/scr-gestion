@@ -3677,7 +3677,7 @@ function client360Panel(client) {
   const equipment = state.equipmentAssets.filter((asset) => asset.clientId === client.id || asset.clientName === client.name);
   const planning = state.planningItems.filter((item) => item.clientName === client.name);
   const openPlanning = planning.filter((item) => !["realise", "annule"].includes(item.status));
-  const reportsToValidate = reports.filter((report) => report.status === "Soumis validation");
+  const reportsToValidate = reports.filter((report) => reportAwaitingValidation(report));
   const activeTab = ["resume", "sites", "equipment", "interventions", "reports", "documents", "portal"].includes(state.client360Tab) ? state.client360Tab : "resume";
   return `
     <section class="panel stack client-360">
@@ -4630,7 +4630,7 @@ function actionCenterV1Panels() {
     .filter((report) => ["Brouillon", "Correction demandee"].includes(report.status))
     .slice(0, 8);
   const submitted = state.reports
-    .filter((report) => report.status === "Soumis validation")
+    .filter((report) => reportAwaitingValidation(report))
     .slice(0, 8);
   if (!planningWithoutReports.length && !reportsToFinish.length && !submitted.length) return "";
   return `
@@ -4692,7 +4692,7 @@ function workflowTaskPanel(tasks) {
 }
 
 function reportValidationPanel() {
-  const submitted = state.reports.filter((report) => report.status === "Soumis validation");
+  const submitted = state.reports.filter((report) => reportAwaitingValidation(report));
   const corrections = state.reports.filter((report) => report.status === "Correction demandee");
   if (!submitted.length && !corrections.length) return "";
   return `
@@ -4774,7 +4774,7 @@ function buildActionItems() {
   const today = new Date().toISOString().slice(0, 10);
   const planningWithoutReports = planningItemsWithoutReports(state.planningItems);
   const draftReports = state.reports.filter((report) => report.status === "Brouillon");
-  const submittedReports = state.reports.filter((report) => report.status === "Soumis validation");
+  const submittedReports = state.reports.filter((report) => reportAwaitingValidation(report));
   const correctionReports = state.reports.filter((report) => report.status === "Correction demandee");
   const reportsToReview = state.reports.filter((report) => {
     const hasQuoteNeed = reportAnomalyCount(report) > 0 || (report.anomalyItems || []).some((item) => item.quoteRequired || item.status !== "cloturee");
@@ -4809,7 +4809,7 @@ function buildTechnicianActionItems() {
   const assignedPlanningWithoutReports = planningItemsWithoutReports(state.planningItems);
   const draftReports = state.reports.filter((report) => report.status === "Brouillon");
   const correctionReports = state.reports.filter((report) => report.status === "Correction demandee");
-  const submittedReports = state.reports.filter((report) => report.status === "Soumis validation");
+  const submittedReports = state.reports.filter((report) => reportAwaitingValidation(report));
   const todaysReports = state.reports.filter((report) => report.visitDate === today);
   const missingSignatures = state.reports.filter((report) => !report.signature);
   const incompleteReports = state.reports.filter((report) => !report.summary);
@@ -7809,6 +7809,27 @@ function workshopStatusTone(value) {
   return ["pret_livraison", "restitue"].includes(value) ? "ok" : ["hors_service", "controle_qualite"].includes(value) ? "bad" : "warn";
 }
 
+// Un rapport source déjà repris dans un rapport consolidé validé reste techniquement
+// « Soumis validation » (il est verrouillé), mais n'attend plus rien : on l'exclut
+// des files « à valider » pour que les vrais rapports en attente restent visibles.
+let consolidatedSourceCache = { reports: null, ids: new Set() };
+function consolidatedSourceIds() {
+  if (consolidatedSourceCache.reports !== state.reports) {
+    const ids = new Set();
+    (state.reports || []).forEach((report) => {
+      if (report.status === "Valide" && report.typeDetails?.consolidated) {
+        (report.typeDetails._sourceReportIds || []).forEach((id) => ids.add(id));
+      }
+    });
+    consolidatedSourceCache = { reports: state.reports, ids };
+  }
+  return consolidatedSourceCache.ids;
+}
+
+function reportAwaitingValidation(report) {
+  return report.status === "Soumis validation" && !consolidatedSourceIds().has(report.id);
+}
+
 function planningFormFields(item = {}) {
   const defaultDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const activeClients = [...(state.clients || [])]
@@ -8713,7 +8734,7 @@ function reportStageTabs() {
   const reports = (state.reports || []).filter((report) => !report.typeDetails?._mainReportId);
   return [
     { value: "", label: "Tous", count: reports.length },
-    { value: "submitted", label: "À valider", count: reports.filter((report) => report.status === "Soumis validation").length },
+    { value: "submitted", label: "À valider", count: reports.filter((report) => reportAwaitingValidation(report)).length },
     { value: "validated", label: "Validés", count: reports.filter((report) => report.status === "Valide").length },
     { value: "to-send", label: "À envoyer", count: reports.filter(reportIsReadyToSend).length },
     { value: "with-anomalies", label: "Avec anomalies", count: reports.filter(reportHasAnomaly).length },
@@ -9294,7 +9315,7 @@ function reportMatchesQuickFilter(report) {
   if (filter === "to-finish") return ["Brouillon", "Correction demandee"].includes(report.status) || !report.summary;
   if (filter === "missing-signature") return !report.signature;
   if (filter === "missing-photos") return !reportPhotoCount(report);
-  if (filter === "submitted") return report.status === "Soumis validation";
+  if (filter === "submitted") return reportAwaitingValidation(report);
   if (filter === "validated") return report.status === "Valide";
   if (filter === "to-send") return reportIsReadyToSend(report);
   if (filter === "with-anomalies") return reportHasAnomaly(report);
@@ -9305,7 +9326,7 @@ function reportMatchesQuickFilter(report) {
 function reportListStats(reports) {
   return {
     signed: reports.filter((report) => report.signature).length,
-    toValidate: reports.filter((report) => report.status === "Soumis validation").length,
+    toValidate: reports.filter((report) => reportAwaitingValidation(report)).length,
     toCorrect: reports.filter((report) => report.status === "Correction demandee").length,
     equipmentCount: reports.reduce((sum, report) => sum + reportEquipmentCount(report), 0)
   };
@@ -16351,7 +16372,7 @@ function userFormFields(user) {
     </label>
     <label>Mot de passe ${user ? "<span class=\"hint\">laisser vide pour conserver</span>" : ""}
       <span class="input-action">
-        <input name="password" type="text" minlength="10" autocomplete="new-password" placeholder="${user ? "Nouveau mot de passe si besoin" : "Automatique si vide"}">
+        <input name="password" type="text" minlength="12" autocomplete="new-password" placeholder="${user ? "Nouveau mot de passe si besoin" : "Automatique si vide"}">
         <button type="button" class="secondary compact" id="generateUserPassword">Générer</button>
       </span>
     </label>
@@ -16464,7 +16485,7 @@ function clientPortalAccessPanel() {
           </label>
           <label>Mot de passe temporaire
             <span class="input-action">
-              <input name="password" type="text" minlength="10" placeholder="Automatique si vide">
+              <input name="password" type="text" minlength="12" placeholder="Automatique si vide">
               <button type="button" class="secondary compact" id="generateClientPortalPassword">Générer</button>
             </span>
           </label>
