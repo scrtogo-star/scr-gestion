@@ -1,0 +1,35 @@
+Sociétés autorisées multiples - portail client - 1er décembre 2026
+
+Fichiers : server.js, public/app.js, public/index.html (cache app.js v=20261201-multi-client).
+Sauvegarde locale avant modification : backups/pre-multiclient-20261201/
+
+Nouveau : Utilisateurs > Accès portail client > "Sociétés autorisées".
+- La Direction/Admin coche une ou plusieurs sociétés pour un compte client.
+- Le compte ne voit que ces sociétés ; les sociétés décochées sont retirées
+  (accès conservé inactif pour traçabilité). Sessions du client révoquées.
+- Refus si le compte a un rôle interne SCR (message explicite).
+- API : POST /api/client-portal/companies {userId, clientIds[], portalRole}
+  ; GET /api/client-portal/access renvoie aussi "grants".
+
+Tests sur copie de la base locale (aucune donnée de production touchée) :
+attribution 2 sociétés OK ; 3e société refusée (403) ; sites étrangers vides ;
+API internes refusées (403) ; réduction à 1 société OK + ancienne session révoquée ;
+liste vide refusée ; compte interne refusé ; un client ne peut pas s'auto-attribuer.
+
+Déploiement : deploy/scripts/deploy-multi-client-20261201.sh (sur le serveur).
+Le script s'arrête si server.js/app.js en production diffèrent de la base locale.
+
+--- Ajout : planning issu d'un devis rattaché au mauvais client ---
+Cause : le bon d'exécution créé automatiquement à l'acceptation d'un devis
+n'enregistrait ni clientId ni siteId. Ensuite, l'écran planning et le
+pré-remplissage du rapport cherchaient le site par son nom/adresse parmi
+TOUS les clients ; si un autre client (ex. Induplast) avait un site au même
+nom, ce client prenait la place du vrai client (et ses équipements étaient
+préchargés dans le rapport).
+Correction : server.js (runQuoteWorkflowRules) enregistre clientId/siteId du
+devis ; app.js (resolvePlanningClientSite, planningFormFields) ne cherche le
+site que parmi les sites du client de l'échéance.
+Test : reproduction avant (Induplast + 1 équipement Induplast) / après (bon
+client, 0 équipement étranger) ; devis accepté -> planning avec bon clientId.
+Publication combinée : deploy/scripts/deploy-portail-planning-20261201.sh
+via PUBLIER-mise-a-jour-SCR.command.
