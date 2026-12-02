@@ -35,6 +35,7 @@ const state = {
   dossierEvents: [],
   personnelBadges: [],
   clientPortalAccess: [],
+  clientPortalGrants: [],
   trainingProgress: [],
   loadedDatasets: {},
   loadingDatasets: {},
@@ -1029,7 +1030,9 @@ async function loadDataset(name, force = false) {
         state.baseRoles = [];
       }
     } else if (name === "clientPortalAccess") {
-      state.clientPortalAccess = roleCanAdminUsers() ? (await api("/api/client-portal/access")).access || [] : [];
+      const portalAccessResponse = roleCanAdminUsers() ? await api("/api/client-portal/access") : {};
+      state.clientPortalAccess = portalAccessResponse.access || [];
+      state.clientPortalGrants = portalAccessResponse.grants || [];
     }
     state.loadedDatasets[name] = true;
     delete state.loadingDatasets[name];
@@ -7817,8 +7820,10 @@ function planningFormFields(item = {}) {
   const selectedClient = activeClients.find((client) => client.id === item.clientId)
     || activeClients.find((client) => normalizeSearch(client.name) === normalizeSearch(item.clientName));
   const selectedClientId = selectedClient?.id || (item.clientName ? "__other" : "");
-  const selectedSite = activeSites.find((site) => site.id === item.siteId)
-    || activeSites.find((site) => [site.name, site.address, site.siteCode].some((value) => normalizeSearch(value) === normalizeSearch(item.siteAddress)));
+  // Le site est cherché uniquement parmi les sites du client de l'échéance.
+  const clientSites = selectedClient ? activeSites.filter((site) => site.clientId === selectedClient.id) : (item.clientName ? [] : activeSites);
+  const selectedSite = clientSites.find((site) => site.id === item.siteId)
+    || clientSites.find((site) => [site.name, site.address, site.siteCode].some((value) => normalizeSearch(value) === normalizeSearch(item.siteAddress)));
   const selectedSiteId = selectedSite?.id || (item.siteAddress ? "__other" : "");
   const initialSites = selectedClient?.id ? activeSites.filter((site) => site.clientId === selectedClient.id || site.clientName === selectedClient.name) : activeSites;
   return `
@@ -10263,16 +10268,37 @@ function setupPlanningReportPrefill() {
   }
 }
 
+function planningSiteMatches(entry, plannedSite) {
+  const values = [entry.id, entry.name, entry.address, entry.siteCode].map((value) => String(value || "").trim().toLowerCase());
+  return Boolean(plannedSite) && values.includes(plannedSite);
+}
+
+// Le client de l'échéance prime toujours : le site n'est cherché que parmi
+// les sites de ce client. Un nom d'adresse commun à plusieurs clients ne doit
+// jamais faire basculer l'intervention vers un autre client.
+function resolvePlanningClientSite(item) {
+  const plannedClient = String(item.clientName || "").trim().toLowerCase();
+  const plannedSite = String(item.siteAddress || "").trim().toLowerCase();
+  let client = (item.clientId && state.clients.find((entry) => entry.id === item.clientId))
+    || (plannedClient && state.clients.find((entry) => String(entry.name || "").trim().toLowerCase() === plannedClient))
+    || null;
+  let site = (item.siteId && state.sites.find((entry) => entry.id === item.siteId && (!client || entry.clientId === client.id))) || null;
+  if (!site && client) {
+    site = state.sites.find((entry) => entry.clientId === client.id && planningSiteMatches(entry, plannedSite)) || null;
+  }
+  if (!site && !client && !plannedClient) {
+    // Sans client connu, n'utiliser l'adresse que si elle désigne un site unique.
+    const matches = state.sites.filter((entry) => planningSiteMatches(entry, plannedSite));
+    if (matches.length === 1) {
+      site = matches[0];
+      client = state.clients.find((entry) => entry.id === site.clientId) || null;
+    }
+  }
+  return { client, site };
+}
+
 function planningContextForReport(item) {
-  const site = state.sites.find((entry) => {
-    const values = [entry.id, entry.name, entry.address, entry.siteCode].map((value) => String(value || "").trim().toLowerCase());
-    const plannedSite = String(item.siteAddress || "").trim().toLowerCase();
-    return plannedSite && values.includes(plannedSite);
-  }) || null;
-  const client = state.clients.find((entry) => (
-    (site?.clientId && entry.id === site.clientId)
-    || String(entry.name || "").trim().toLowerCase() === String(item.clientName || "").trim().toLowerCase()
-  )) || null;
+  const { client, site } = resolvePlanningClientSite(item);
   const clientName = client?.name || item.clientName || site?.clientName || "";
   const siteAddress = site?.address || site?.name || item.siteAddress || "";
   const assets = state.equipmentAssets.filter((asset) => {
@@ -16285,6 +16311,7 @@ function renderUsers(editId = state.userEditId || "") {
   document.querySelector("#roleForm")?.addEventListener("submit", saveUserRole);
   document.querySelector("#clientPortalAccountForm")?.addEventListener("submit", saveClientPortalAccount);
   document.querySelector("#clientPortalAccessForm")?.addEventListener("submit", saveClientPortalAccess);
+  bindClientPortalCompaniesForm();
   document.querySelector("#cancelRoleEdit")?.addEventListener("click", () => {
     state.roleEditId = "";
     renderUsers(editId);
@@ -16477,6 +16504,36 @@ function clientPortalAccessPanel() {
           </label>
           <button type="submit" class="secondary">Enregistrer l’accès</button>
           <p id="clientPortalAccessMessage"></p>
+        </form>
+        <hr class="soft">
+        <form class="stack" id="clientPortalCompaniesForm">
+          <strong>Sociétés autorisées</strong>
+          <p class="muted">Cochez la ou les sociétés que ce compte client peut voir. Il ne verra rien d’autre. Les sociétés décochées lui sont retirées.</p>
+          <label>Compte client
+            <select name="userId" required>
+              <option value="">Choisir un compte client</option>
+              ${activeUsers.map((user) => `<option value="${escapeHtml(user.id)}">${escapeHtml(user.name)} · ${escapeHtml(user.email)}</option>`).join("")}
+            </select>
+          </label>
+          <p class="muted">Le compte n’apparaît pas ? Son rôle est interne SCR : modifiez-le dans Utilisateurs avec un rôle « Client – … ».</p>
+          <label>Rechercher une société
+            <input type="search" id="clientPortalCompaniesFilter" placeholder="Nom du client">
+          </label>
+          <div class="stack" id="clientPortalCompaniesList" style="max-height:260px;overflow:auto;border:1px solid var(--line, #ddd);border-radius:8px;padding:8px;">
+            ${activeClients.map((client) => `
+              <label class="check" data-company-name="${escapeHtml(String(client.name || "").toLowerCase())}">
+                <input type="checkbox" name="clientIds" value="${escapeHtml(client.id)}">
+                <span>${escapeHtml(client.name)}</span>
+              </label>
+            `).join("") || `<p class="muted">Aucun client actif.</p>`}
+          </div>
+          <label>Rôle portail
+            <select name="portalRole" required>
+              ${portalRoles.map((role) => `<option value="${escapeHtml(role.id)}">${escapeHtml(role.label)}</option>`).join("")}
+            </select>
+          </label>
+          <button type="submit">Enregistrer les sociétés autorisées</button>
+          <p id="clientPortalCompaniesMessage"></p>
         </form>
       </section>
       <section class="panel span-7">
@@ -16693,6 +16750,82 @@ async function saveUserRole(event) {
   }
 }
 
+function clientPortalCompaniesForUser(userId) {
+  const grants = (state.clientPortalGrants || []).filter((grant) => grant.userId === userId).map((grant) => grant.clientId);
+  if (grants.length) return new Set(grants);
+  return new Set((state.clientPortalAccess || []).filter((row) => row.userId === userId && row.active).map((row) => row.clientId));
+}
+
+function bindClientPortalCompaniesForm() {
+  const form = document.querySelector("#clientPortalCompaniesForm");
+  if (!form) return;
+  const filter = form.querySelector("#clientPortalCompaniesFilter");
+  filter?.addEventListener("input", () => {
+    const query = filter.value.trim().toLowerCase();
+    form.querySelectorAll("[data-company-name]").forEach((label) => {
+      label.hidden = Boolean(query) && !label.dataset.companyName.includes(query);
+    });
+  });
+  form.elements.userId.addEventListener("change", () => {
+    const userId = form.elements.userId.value;
+    const allowed = clientPortalCompaniesForUser(userId);
+    form.querySelectorAll('input[name="clientIds"]').forEach((input) => {
+      input.checked = allowed.has(input.value);
+    });
+    const current = (state.clientPortalAccess || []).find((row) => row.userId === userId && row.active);
+    const user = state.users.find((item) => item.id === userId);
+    const roleId = current?.portalRole || user?.role || "";
+    if (roleId && [...form.elements.portalRole.options].some((option) => option.value === roleId)) {
+      form.elements.portalRole.value = roleId;
+    }
+    const message = document.querySelector("#clientPortalCompaniesMessage");
+    if (message) {
+      message.className = "muted";
+      message.textContent = userId ? `${allowed.size} société(s) actuellement autorisée(s).` : "";
+    }
+  });
+  form.addEventListener("submit", saveClientPortalCompanies);
+}
+
+async function saveClientPortalCompanies(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  if (form.dataset.saving === "1") return;
+  const message = document.querySelector("#clientPortalCompaniesMessage");
+  const userId = form.elements.userId.value;
+  const clientIds = [...form.querySelectorAll('input[name="clientIds"]:checked')].map((input) => input.value);
+  if (!clientIds.length) {
+    message.className = "error";
+    message.textContent = "Cochez au moins une société.";
+    return;
+  }
+  const submit = form.querySelector('[type="submit"]');
+  form.dataset.saving = "1";
+  if (submit) submit.disabled = true;
+  try {
+    await api("/api/client-portal/companies", {
+      method: "POST",
+      body: JSON.stringify({ userId, clientIds, portalRole: form.elements.portalRole.value })
+    });
+    const response = await api("/api/client-portal/access");
+    state.clientPortalAccess = response.access || [];
+    state.clientPortalGrants = response.grants || [];
+    state.users = (await api("/api/users")).users;
+    renderUsers();
+    const confirmation = document.querySelector("#clientPortalCompaniesMessage");
+    if (confirmation) {
+      confirmation.className = "success";
+      confirmation.textContent = `Sociétés autorisées enregistrées (${clientIds.length}). Le client devra se reconnecter.`;
+    }
+  } catch (error) {
+    message.className = "error";
+    message.textContent = error.message;
+  } finally {
+    form.dataset.saving = "";
+    if (submit) submit.disabled = false;
+  }
+}
+
 async function saveClientPortalAccess(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -16709,7 +16842,9 @@ async function saveClientPortalAccess(event) {
         active: true
       })
     });
-    state.clientPortalAccess = (await api("/api/client-portal/access")).access || [];
+    const accessResponse = await api("/api/client-portal/access");
+    state.clientPortalAccess = accessResponse.access || [];
+    state.clientPortalGrants = accessResponse.grants || [];
     message.className = "success";
     message.textContent = "Accès portail enregistré.";
     form.reset();

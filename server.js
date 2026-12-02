@@ -4078,7 +4078,76 @@ async function handleClientPortalApi(req, res, user, url, pathname) {
       LEFT JOIN client_sites s ON s.id = a.siteId
       ORDER BY a.active DESC, c.name ASC, u.name ASC;
     `).map((row) => ({ ...row, active: Boolean(row.active) }));
-    send(res, 200, { access });
+    const grants = sqliteAll(`
+      SELECT g.userId, g.clientId, g.createdAt, c.name AS clientName
+      FROM client_portal_company_grants g
+      LEFT JOIN clients c ON c.id = g.clientId
+      ORDER BY c.name ASC;
+    `);
+    send(res, 200, { access, grants });
+    return;
+  }
+
+  if (pathname === "/api/client-portal/companies" && req.method === "POST") {
+    // Multi-company scope is a Direction decision: only Direction/Admin may widen it.
+    if (!canManageDirectionScope(user) || user.portalPreviewReadOnly) {
+      send(res, 403, { error: "Attribution des sociétés réservée à la Direction SCR." });
+      return;
+    }
+    const body = await readBody(req);
+    const userId = String(body.userId || "").trim();
+    const clientIds = [...new Set((Array.isArray(body.clientIds) ? body.clientIds : [])
+      .map((value) => String(value || "").trim())
+      .filter(Boolean))];
+    const portalRole = normalizePortalRoleId(body.portalRole);
+    const targetUser = sqliteGet(`SELECT id, name, email, role FROM users WHERE id = ${sqlValue(userId)} AND active = 1;`);
+    if (!targetUser) {
+      send(res, 400, { error: "Compte client actif introuvable." });
+      return;
+    }
+    if (!isClientPortalUser(targetUser)) {
+      send(res, 400, { error: "Ce compte a un rôle interne SCR. Donnez-lui d'abord un rôle « Client – … » dans Utilisateurs." });
+      return;
+    }
+    if (!clientIds.length) {
+      send(res, 400, { error: "Cochez au moins une société." });
+      return;
+    }
+    const validClients = sqliteAll(`SELECT id, name FROM clients WHERE active = 1 AND id IN (${clientIds.map(sqlValue).join(", ")});`);
+    if (validClients.length !== clientIds.length) {
+      send(res, 400, { error: "Une des sociétés choisies est introuvable ou archivée." });
+      return;
+    }
+    const now = new Date().toISOString();
+    const existingRows = sqliteAll(`SELECT * FROM client_portal_access WHERE userId = ${sqlValue(userId)};`);
+    const statements = [
+      `DELETE FROM client_portal_company_grants WHERE userId = ${sqlValue(userId)};`,
+      ...clientIds.map((clientId) => `INSERT INTO client_portal_company_grants (userId, clientId, createdAt) VALUES (${sqlValue(userId)}, ${sqlValue(clientId)}, ${sqlValue(now)});`),
+      // Companies removed from the scope lose access; rows are kept inactive for traceability.
+      `UPDATE client_portal_access SET active = 0, updatedAt = ${sqlValue(now)}
+        WHERE userId = ${sqlValue(userId)} AND active = 1 AND clientId NOT IN (${clientIds.map(sqlValue).join(", ")});`,
+      `UPDATE users SET role = ${sqlValue(portalRole)}, updatedAt = ${sqlValue(now)} WHERE id = ${sqlValue(userId)};`
+    ];
+    clientIds.forEach((clientId) => {
+      const rows = existingRows.filter((row) => row.clientId === clientId);
+      if (rows.some((row) => Number(row.active))) {
+        // Keep any existing site restriction for this company; only align the portal role.
+        statements.push(`UPDATE client_portal_access SET portalRole = ${sqlValue(portalRole)}, updatedAt = ${sqlValue(now)}
+          WHERE userId = ${sqlValue(userId)} AND clientId = ${sqlValue(clientId)} AND active = 1;`);
+        return;
+      }
+      const whole = rows.find((row) => !row.siteId);
+      statements.push(`INSERT OR REPLACE INTO client_portal_access (id, userId, clientId, siteId, portalRole, active, createdAt, updatedAt)
+        VALUES (${sqlValue(whole?.id || crypto.randomUUID())}, ${sqlValue(userId)}, ${sqlValue(clientId)}, '', ${sqlValue(portalRole)}, 1, ${sqlValue(whole?.createdAt || now)}, ${sqlValue(now)});`);
+    });
+    sqliteExec(`BEGIN IMMEDIATE;\n${statements.join("\n")}\nCOMMIT;`);
+    for (const [token, session] of sessions) {
+      if (session.userId === userId) sessions.delete(token);
+    }
+    validClients.forEach((client) => {
+      addDossierEvent("client", client.id, user, "Sociétés autorisées portail client", `${targetUser.email} -> ${validClients.map((item) => item.name).join(", ")}`);
+    });
+    send(res, 200, { userId, clientIds, portalRole });
     return;
   }
 
@@ -11914,10 +11983,16 @@ function runQuoteWorkflowRules(quote) {
   const existingPlanning = sqliteGet(`SELECT id FROM planning_items WHERE sourceReportId = ${sqlValue(`quote:${quote.id}`)};`);
   if (existingPlanning) return;
   const now = new Date().toISOString();
+  // Rattacher explicitement le client et le site du devis : sans identifiants,
+  // l'écran planning devinait le client à partir d'une adresse de site partagée.
+  const quoteClient = findClientByName(quote.client);
+  const quoteSite = quoteClient ? findSiteForClient(quoteClient.id, quote.siteAddress) : null;
   insertPlanningItem({
     id: crypto.randomUUID(),
     type: "maintenance",
     title: `Bon d'execution - ${quote.subject || quote.quoteNumber}`,
+    clientId: quoteClient?.id || "",
+    siteId: quoteSite?.id || "",
     clientName: quote.client,
     siteAddress: quote.siteAddress || "",
     responsible: "A affecter",
