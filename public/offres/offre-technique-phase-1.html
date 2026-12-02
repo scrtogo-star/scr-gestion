@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Offre technique SCR - Phase 1 Diagnostic réseau incendie</title>
+    <style>
+      :root {
+        --red: #c00000;
+        --black: #202326;
+        --navy: #10243f;
+        --green: #0f766e;
+        --ink: #17211f;
+        --muted: #64716d;
+        --line: #d8dedb;
+        --soft: #f5f7f6;
+        --paper: #ffffff;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        background: #eef2f1;
+        color: var(--ink);
+        font-family: Avenir, "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+        line-height: 1.48;
+      }
+
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        padding: 12px 18px;
+        background: rgba(238, 242, 241, .96);
+        border-bottom: 1px solid var(--line);
+      }
+
+      .toolbar strong { display: block; color: var(--navy); }
+      .toolbar span { color: var(--muted); font-size: .86rem; }
+
+      button,
+      .pdf-link {
+        min-height: 40px;
+        border: 0;
+        border-radius: 7px;
+        padding: 0 14px;
+        background: var(--red);
+        color: white;
+        font-weight: 800;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        text-decoration: none;
+      }
+
+      .toolbar-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+
+      .pdf-link {
+        background: var(--navy);
+      }
+
+      .document {
+        padding: 22px 0 34px;
+      }
+
+      .page {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 0 auto 22px;
+        background: var(--paper);
+        padding: 13mm;
+        box-shadow: 0 18px 50px rgba(16, 34, 29, .16);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .company-header {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 24px;
+        align-items: center;
+        padding-bottom: 12px;
+      }
+
+      .company-logo {
+        width: min(100%, 285px);
+        height: 102px;
+        object-fit: contain;
+        object-position: left center;
+        display: block;
+      }
+
+      .company-service {
+        color: var(--red);
+        font-weight: 900;
+        font-size: .94rem;
+      }
+
+      .company-motto {
+        color: var(--black);
+        font-weight: 900;
+        font-size: .82rem;
+      }
+
+      .company-right {
+        border-left: 2px solid #d8b6b6;
+        padding-left: 20px;
+        display: grid;
+        gap: 7px;
+        font-size: .84rem;
+      }
+
+      .company-contact {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        gap: 8px;
+        align-items: start;
+        line-height: 1.32;
+      }
+
+      .company-icon {
+        width: 17px;
+        height: 17px;
+        border-radius: 999px;
+        background: var(--red);
+        color: white;
+        display: inline-grid;
+        place-items: center;
+        margin-top: 1px;
+      }
+
+      .company-icon svg {
+        width: 11px;
+        height: 11px;
+        display: block;
+        stroke: currentColor;
+        stroke-width: 2.4;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .company-legal {
+        border-top: 1px solid #cfd4d7;
+        margin-top: 4px;
+        padding-top: 8px;
+        display: grid;
+        gap: 4px;
+      }
+
+      .company-legal b { color: var(--red); }
+
+      .company-rule {
+        display: flex;
+        align-items: center;
+        height: 12px;
+        margin: 10px 0 22px;
+      }
+
+      .company-rule span { display: block; height: 8px; }
+      .company-rule-red {
+        width: 45%;
+        background: var(--red);
+        clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
+      }
+      .company-rule-black {
+        flex: 1;
+        margin-left: -1px;
+        background: var(--black);
+        clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
+      }
+
+      .doc-hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 245px;
+        gap: 22px;
+        align-items: stretch;
+        margin-bottom: 22px;
+      }
+
+      .doc-title {
+        border-left: 6px solid var(--red);
+        padding: 6px 0 8px 18px;
+      }
+
+      .kicker {
+        display: inline-block;
+        margin-bottom: 8px;
+        color: var(--red);
+        font-size: .78rem;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+
+      h1, h2, h3, p { margin: 0; }
+
+      h1 {
+        color: var(--navy);
+        font-size: clamp(1.7rem, 4vw, 2.7rem);
+        line-height: 1.04;
+        font-weight: 900;
+      }
+
+      .subtitle {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 1.02rem;
+      }
+
+      .doc-card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        background: var(--soft);
+      }
+
+      .doc-card dl {
+        display: grid;
+        gap: 8px;
+        margin: 0;
+      }
+
+      .doc-card dt {
+        color: var(--muted);
+        font-size: .72rem;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+
+      .doc-card dd {
+        margin: 0;
+        font-weight: 800;
+      }
+
+      .page-continue {
+        display: flex;
+        justify-content: space-between;
+        gap: 18px;
+        align-items: center;
+        margin-bottom: 18px;
+        padding-bottom: 10px;
+        border-bottom: 3px solid var(--red);
+      }
+
+      .page-continue strong {
+        color: var(--navy);
+        font-size: 1.08rem;
+      }
+
+      .page-continue span {
+        color: var(--muted);
+        font-size: .8rem;
+        font-weight: 800;
+        text-transform: uppercase;
+      }
+
+      .section {
+        margin-top: 18px;
+        break-inside: avoid;
+      }
+
+      .section h2 {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 10px;
+        color: var(--navy);
+        font-size: 1.18rem;
+      }
+
+      .section h2 span {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        display: inline-grid;
+        place-items: center;
+        background: var(--red);
+        color: white;
+        font-size: .9rem;
+        flex: 0 0 auto;
+      }
+
+      .section h2 span svg,
+      .step-number svg {
+        width: 16px;
+        height: 16px;
+        display: block;
+        stroke: currentColor;
+        stroke-width: 2.2;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fbfcfb;
+        padding: 16px;
+      }
+
+      .lead-box {
+        display: grid;
+        grid-template-columns: 1fr 220px;
+        gap: 18px;
+        align-items: center;
+        background: #fff5f5;
+        border-color: #efcaca;
+      }
+
+      .formula {
+        min-height: 86px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: var(--red);
+        color: white;
+        text-align: center;
+        font-weight: 900;
+        text-transform: uppercase;
+      }
+
+      .steps {
+        display: grid;
+        gap: 12px;
+      }
+
+      .step {
+        display: grid;
+        grid-template-columns: 38px 1fr;
+        gap: 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        background: white;
+        break-inside: avoid;
+      }
+
+      .step-number {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        display: inline-grid;
+        place-items: center;
+        background: #f4f6f7;
+        border: 1px solid var(--line);
+        color: var(--navy);
+        font-weight: 900;
+      }
+
+      .step:nth-child(3) .step-number {
+        color: var(--red);
+        background: #fff5f5;
+        border-color: #efcaca;
+      }
+
+      .step h3 {
+        margin-bottom: 7px;
+        color: var(--red);
+        font-size: 1rem;
+      }
+
+      ul {
+        margin: 0;
+        padding-left: 18px;
+      }
+
+      li + li { margin-top: 5px; }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: white;
+        break-inside: avoid;
+      }
+
+      th, td {
+        border-bottom: 1px solid var(--line);
+        padding: 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--navy);
+        color: white;
+        font-size: .78rem;
+        text-transform: uppercase;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        min-height: 26px;
+        border-radius: 999px;
+        padding: 0 9px;
+        background: #eef5f2;
+        color: var(--green);
+        font-size: .76rem;
+        font-weight: 900;
+      }
+
+      .exclusions {
+        border-color: #f0c2c2;
+        background: #fff7f7;
+      }
+
+      .exclusions h2 span { background: var(--black); }
+
+      .signature-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        margin-top: 18px;
+      }
+
+      .signature-box {
+        min-height: 112px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        background: white;
+      }
+
+      footer {
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--muted);
+        font-size: .78rem;
+      }
+
+      @media (max-width: 760px) {
+        .toolbar, .company-header, .doc-hero, .lead-box, .signature-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .toolbar { display: grid; }
+        .document { padding: 0; }
+        .page {
+          width: 100%;
+          min-height: auto;
+          margin: 0;
+          padding: 22px 16px;
+          box-shadow: none;
+        }
+        .company-right {
+          border-left: 0;
+          border-top: 1px solid #d8b6b6;
+          padding-left: 0;
+          padding-top: 12px;
+        }
+        .company-logo { width: min(100%, 230px); height: 84px; }
+      }
+
+      @media print {
+        body { background: white; }
+        .toolbar { display: none; }
+        .document { padding: 0; }
+        .page {
+          width: 210mm;
+          height: 297mm;
+          min-height: 297mm;
+          margin: 0;
+          padding: 13mm;
+          box-shadow: none;
+          overflow: hidden;
+          break-after: page;
+          page-break-after: always;
+        }
+        .page:last-child {
+          break-after: auto;
+          page-break-after: auto;
+        }
+        .section, .panel, .step, table, tr { break-inside: avoid; }
+        @page { size: A4 portrait; margin: 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="toolbar">
+      <div>
+        <strong>Offre technique SCR - Phase 1</strong>
+        <span>Aperçu avant enregistrement PDF</span>
+      </div>
+      <div class="toolbar-actions">
+        <a class="pdf-link" href="/api/offres/phase-1/pdf" target="_blank" rel="noopener">Télécharger PDF</a>
+        <button type="button" onclick="window.print()">Imprimer</button>
+      </div>
+    </div>
+
+    <main class="document">
+      <section class="page">
+        <header class="company-header">
+        <div>
+          <img class="company-logo" src="../assets/1.scr-logo-officiel.webp" alt="SCR SARL">
+          <div class="company-service">Service Commercial et Représentation</div>
+          <div class="company-motto">SÉCURITÉ - CONFORMITÉ - RÉACTIVITÉ</div>
+        </div>
+        <div class="company-right">
+          <div class="company-contact"><span class="company-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6-5.2 6-11a6 6 0 0 0-12 0c0 5.8 6 11 6 11z"></path><circle cx="12" cy="10" r="2"></circle></svg></span><span>Rue face TOTAL de la Gare du Nord, Agbalépédogan - Lomé, Togo</span></div>
+          <div class="company-contact"><span class="company-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"></path></svg></span><span>+228 70 28 88 12 / +228 96 62 08 08</span></div>
+          <div class="company-contact"><span class="company-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg></span><span>administration@scrtogo.com</span></div>
+          <div class="company-contact"><span class="company-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M2 12h20"></path><path d="M12 2a15.3 15.3 0 0 1 0 20"></path><path d="M12 2a15.3 15.3 0 0 0 0 20"></path></svg></span><span>www.scrtogo.com</span></div>
+          <div class="company-legal">
+            <div><b>NIF :</b> 1000118494</div>
+            <div><b>RCCM :</b> TOGO-LOME 2011 B 2064</div>
+          </div>
+        </div>
+        </header>
+        <div class="company-rule" aria-hidden="true"><span class="company-rule-red"></span><span class="company-rule-black"></span></div>
+
+      <section class="doc-hero">
+        <div class="doc-title">
+          <span class="kicker">Offre technique</span>
+          <h1>Phase 1 - Diagnostic hydraulique, recherche de fuites et évaluation du réseau incendie</h1>
+          <p class="subtitle">Évaluation de l'état réel du réseau incendie intérieur de l'usine avant toute réhabilitation.</p>
+        </div>
+        <aside class="doc-card">
+          <dl>
+            <div><dt>Document</dt><dd>Offre technique</dd></div>
+            <div><dt>Phase</dt><dd>Phase 1</dd></div>
+            <div><dt>Date</dt><dd>Juillet 2026</dd></div>
+            <div><dt>Émetteur</dt><dd>SCR SARL</dd></div>
+          </dl>
+        </aside>
+      </section>
+
+      <section class="section">
+        <div class="panel lead-box">
+          <div>
+            <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path></svg></span> Objectif de la phase 1</h2>
+            <p>
+              Évaluer l'état réel du réseau incendie intérieur de l'usine, localiser les éventuelles fuites,
+              mesurer ses performances hydrauliques et établir un rapport technique détaillé permettant de
+              définir les travaux nécessaires à sa remise en état.
+            </p>
+          </div>
+          <div class="formula">Diagnostiquer<br>avant de réhabiliter</div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path><path d="M7 7v10"></path></svg></span> Prestations à inclure</h2>
+        <div class="steps">
+          <article class="step">
+            <div class="step-number"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5"></circle><path d="m14 14 5 5"></path><path d="M10 7v3l2 2"></path></svg></div>
+            <div>
+              <h3>Inspection générale du réseau</h3>
+              <ul>
+                <li>Inspection visuelle des canalisations accessibles.</li>
+                <li>Contrôle des vannes, brides, raccords, supports et accessoires.</li>
+                <li>Vérification de l'état apparent des RIA, bouches d'incendie, poteau et systèmes d'émulseur.</li>
+                <li>Repérage des signes de corrosion, déformation, fuite ou détérioration.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <footer>
+        <span>SCR SARL - Offre technique Phase 1</span>
+        <span>Page 1 sur 4</span>
+      </footer>
+    </section>
+
+    <section class="page">
+      <div class="page-continue">
+        <div>
+          <span>Offre technique SCR</span>
+          <strong>Phase 1 - Suite des prestations</strong>
+        </div>
+        <span>Page 2 sur 4</span>
+      </div>
+
+      <section class="section">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path><path d="M7 7v10"></path></svg></span> Prestations à inclure</h2>
+        <div class="steps">
+          <article class="step">
+            <div class="step-number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14a8 8 0 0 1 16 0"></path><path d="M12 14l4-5"></path><path d="M6 18h12"></path><path d="M9 18v2"></path><path d="M15 18v2"></path></svg></div>
+            <div>
+              <h3>Diagnostic hydraulique</h3>
+              <ul>
+                <li>Mesure des pressions statiques et résiduelles.</li>
+                <li>Contrôle des débits aux points stratégiques.</li>
+                <li>Essais du groupe de pompage existant.</li>
+                <li>Vérification de la stabilité de la pression du réseau.</li>
+                <li>Identification des zones insuffisamment alimentées.</li>
+              </ul>
+            </div>
+          </article>
+          <article class="step">
+            <div class="step-number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.2 6 11a6 6 0 0 1-12 0c0-4.8 6-11 6-11z"></path><path d="M9 15c.6 1.5 2 2.3 3.8 2"></path></svg></div>
+            <div>
+              <h3>Recherche et localisation des fuites</h3>
+              <ul>
+                <li>Mise en pression du réseau par zones.</li>
+                <li>Détection des pertes de pression anormales.</li>
+                <li>Recherche acoustique ou instrumentée des fuites.</li>
+                <li>Localisation et marquage des points suspects.</li>
+                <li>Classement des anomalies par niveau de criticité.</li>
+              </ul>
+            </div>
+          </article>
+          <article class="step">
+            <div class="step-number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18 3 21V6l6-3 6 3 6-3v15l-6 3-6-3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg></div>
+            <div>
+              <h3>Relevés et cartographie</h3>
+              <ul>
+                <li>Repérage des équipements existants.</li>
+                <li>Mise à jour du plan du réseau selon les informations accessibles.</li>
+                <li>Identification des tronçons, vannes et équipements à traiter.</li>
+                <li>Photographies et relevés techniques.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <footer>
+        <span>SCR SARL - Offre technique Phase 1</span>
+        <span>Page 2 sur 4</span>
+      </footer>
+    </section>
+
+    <section class="page">
+      <div class="page-continue">
+        <div>
+          <span>Offre technique SCR</span>
+          <strong>Phase 1 - Rapport final et livrables</strong>
+        </div>
+        <span>Page 3 sur 4</span>
+      </div>
+
+      <section class="section">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"></path><path d="M4 12h16"></path><path d="M4 17h16"></path><path d="M7 7v10"></path></svg></span> Prestations à inclure</h2>
+        <div class="steps">
+           <article class="step">
+            <div class="step-number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v6h5"></path><path d="M10 13h6"></path><path d="M10 17h6"></path></svg></div>
+            <div>
+              <h3>Rapport technique final</h3>
+              <ul>
+                <li>État général du réseau, fuites identifiées ou suspectées et défauts observés.</li>
+                <li>Résultats des mesures de pression et de débit.</li>
+                <li>État du groupe de pompage.</li>
+                <li>Équipements à conserver, réparer ou remplacer.</li>
+                <li>Travaux prioritaires et recommandations de remise en état.</li>
+                <li>Estimation budgétaire par niveau de priorité et proposition de phasage des travaux.</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"></path><path d="M8 8h8"></path><path d="M8 12h8"></path><path d="M8 16h5"></path></svg></span> Livrables attendus</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Livrable</th>
+              <th>Contenu principal</th>
+              <th>Format</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Rapport de diagnostic complet</strong></td>
+              <td>État général du réseau, mesures, constats, priorités et recommandations.</td>
+              <td><span class="badge">PDF</span></td>
+            </tr>
+            <tr>
+              <td><strong>Rapport de recherche de fuites</strong></td>
+              <td>Zones testées, pertes de pression, points suspects localisés et criticité.</td>
+              <td><span class="badge">PDF</span></td>
+            </tr>
+            <tr>
+              <td><strong>Tableau des anomalies</strong></td>
+              <td>Non-conformités, niveau de criticité, action recommandée et priorité.</td>
+              <td><span class="badge">Tableau</span></td>
+            </tr>
+            <tr>
+              <td><strong>Relevé photographique</strong></td>
+              <td>Photos terrain avec légendes et localisation lorsque disponible.</td>
+              <td><span class="badge">Annexe</span></td>
+            </tr>
+            <tr>
+              <td><strong>Plan du réseau mis à jour</strong></td>
+              <td>Informations accessibles : tronçons, vannes, équipements, zones à traiter.</td>
+              <td><span class="badge">Plan / schéma</span></td>
+            </tr>
+            <tr>
+              <td><strong>Programme de réhabilitation</strong></td>
+              <td>Phasage recommandé, travaux prioritaires et estimation financière future.</td>
+              <td><span class="badge">Synthèse</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <footer>
+        <span>SCR SARL - Offre technique Phase 1</span>
+        <span>Page 3 sur 4</span>
+      </footer>
+    </section>
+
+    <section class="page">
+      <div class="page-continue">
+        <div>
+          <span>Offre technique SCR</span>
+          <strong>Phase 1 - Limites et validation</strong>
+        </div>
+        <span>Page 4 sur 4</span>
+      </div>
+
+      <section class="section exclusions">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z"></path><path d="M12 9v5"></path><path d="M12 18h.01"></path></svg></span> Limites de la phase 1</h2>
+        <div class="panel exclusions">
+          <p><strong>La présente phase de diagnostic ne comprend pas :</strong></p>
+          <ul>
+            <li>aucune réhabilitation lourde ;</li>
+            <li>aucun remplacement systématique d'équipement ;</li>
+            <li>aucun remplacement des RIA DN19 par DN33 ;</li>
+            <li>aucune réparation importante de canalisation enterrée ;</li>
+            <li>aucun travail de génie civil ;</li>
+            <li>aucun système de supervision.</li>
+          </ul>
+          <p style="margin-top:10px;">
+            Les réparations urgentes éventuellement nécessaires pendant les essais devront faire l'objet
+            d'un accord préalable du client et d'un devis complémentaire.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path><path d="M4 20h16"></path></svg></span> Avantage de la démarche</h2>
+        <div class="panel">
+          <p>
+            Cette approche protège le client et SCR : elle évite d'engager une réhabilitation d'un réseau ancien
+            sans connaître son état réel. À l'issue de la Phase 1, SCR pourra présenter une Phase 2 chiffrée
+            sur la base de données techniques fiables, mesurées et documentées.
+          </p>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"></path><path d="M7 16l9-9 3 3-9 9H7z"></path><path d="M14 9l3 3"></path></svg></span> Validation</h2>
+        <div class="signature-grid">
+          <div class="signature-box">
+            <strong>Pour SCR SARL</strong>
+            <p class="subtitle">Nom, fonction, signature et cachet</p>
+          </div>
+          <div class="signature-box">
+            <strong>Pour le client</strong>
+            <p class="subtitle">Nom, fonction, date et signature</p>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>SCR SARL - Offre technique Phase 1</span>
+        <span>Page 4 sur 4</span>
+      </footer>
+    </section>
+    </main>
+  </body>
+</html>

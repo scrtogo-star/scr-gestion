@@ -1,0 +1,21 @@
+Correction formulaire connexion portail - 13 octobre 2026
+
+Diagnostic : evenements mfa_challenge pour josias_k@hotmail.com, mot de passe
+accepte mais formulaire portail ne gerant pas HTTP 202/mfaRequired.
+Protection MFA conservee sans changement de compte, mot de passe ou secret MFA.
+
+Sauvegarde verifiee : scr-live-20261013T170733Z (full_data_check=false).
+Release : /opt/scr-app/releases/20261013-portal-mfa
+Rollback : scr-app-rollback:portal-mfa-20261013
+Image : c4a019762aaf23f5f4b92ae54f59c259928893904e8255a8651af04f8e9895dd
+Fichiers : public/portail-client/app.js et index.html uniquement.
+
+Champ code MFA visible sur challenge ; pas de chargement des donnees avant
+authentification complete ; nouvelle saisie possible apres code refuse.
+Test navigateur mobile API simulee : reussi. Rendu mobile examine.
+HTTPS, version et comparaison du JavaScript servi avec le local : OK.
+Logs demarrage sans erreur.
+Comptages metier inchanges ; empreintes identiques sauf rapports (896 avant/apres).
+Le contenu des rapports a evolue pendant l'operation ; aucune ecriture de rapport
+effectuee par la procedure de publication et aucune restauration realisee.
+Connexion reelle avec le code personnel restant a effectuer par l'utilisateur.

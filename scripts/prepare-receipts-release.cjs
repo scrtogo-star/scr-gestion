@@ -1,0 +1,18 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const {spawnSync} = require('node:child_process');
+const root = path.resolve(__dirname, '..');
+const before = '/tmp/scr-prod-before-stock';
+const output = '/tmp/scr-receipts-release';
+fs.mkdirSync(path.join(output,'public'),{recursive:true});
+const diff = spawnSync('diff',['-u',path.join(before,'server.js'),path.join(root,'server.js')],{encoding:'utf8'});
+if (diff.status > 1) throw new Error(diff.stderr);
+const hunks = diff.stdout.split(/(?=^@@ )/m).slice(1);
+const chosen = hunks.filter(hunk => !hunk.includes('reportRecordedAssessment') && !hunk.includes('recorded.summary'));
+fs.copyFileSync(path.join(before,'server.js'),path.join(output,'server.js'));
+const result = spawnSync('patch',[path.join(output,'server.js')],{input:chosen.join(''),encoding:'utf8'});
+if(result.status) throw new Error(result.stdout+result.stderr);
+for(const file of ['app.js','styles.css','index.html']) fs.copyFileSync(path.join(root,'public',file),path.join(output,'public',file));
+if(fs.readFileSync(path.join(output,'server.js'),'utf8').includes('function reportRecordedAssessment')) throw new Error('Unrelated reports change in release');
+fs.writeFileSync(path.join(output,'Dockerfile'), 'FROM scr-app-rollback:receipts-20260928\nCOPY --chown=node:node server.js /app/server.js\nCOPY --chown=node:node public/ /app/public/\n');
+console.log(`Prepared ${chosen.length} targeted server hunks; excluded ${hunks.length-chosen.length} report hunks`);

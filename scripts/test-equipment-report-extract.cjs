@@ -1,0 +1,15 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync('server.js','utf8');
+const start=source.indexOf('function equipmentReportExtract('),end=source.indexOf('\nfunction ',start+1);
+const ctx=vm.createContext({});vm.runInContext(source.slice(start,end),ctx);
+const report={id:'r1',reportNumber:'DEMO',summary:'Tout le parc',recommendations:'Parc',photos:['photo-parc'],signature:'signature-globale',sectionFiles:{summary:['parc']},typeDetails:{_sourceReportIds:['r2']},equipmentItems:[{assetId:'a1',assetCode:'ANCIEN',notes:'Note individuelle',photo:'photo-a1'},{assetId:'a2',assetCode:'AUTRE',notes:'Autre appareil'}],anomalyItems:[{equipmentRef:'ANCIEN',recommendation:'Correction a1'},{equipmentRef:'AUTRE',recommendation:'Correction a2'}]};
+const asset={id:'a1',assetCode:'NOUVEAU',technicalData:{previousCodes:['ANCIEN']}};
+const result=ctx.equipmentReportExtract(report,asset);
+assert.equal(result.equipmentItems.length,1);assert.equal(result.anomalyItems.length,1);
+assert.equal(result.photos.length,1);assert.equal(result.photos[0].src,'photo-a1');
+assert(!JSON.stringify(result).includes('Autre appareil'));assert(!JSON.stringify(result).includes('photo-parc'));
+assert.equal(result.signature,'');assert.equal(report.equipmentItems.length,2);
+assert.throws(()=>ctx.equipmentReportExtract(report,{id:'x',assetCode:'NONE'}),/ne figure pas/);
+assert.equal(ctx.equipmentReportExtract({...report,equipmentItems:[{reference:'ANCIEN'}]},asset).equipmentItems.length,1);
+assert.throws(()=>ctx.equipmentReportExtract({...report,equipmentItems:[{assetId:'a2',assetCode:'ANCIEN'}]},asset),/ne figure pas/);
+console.log('PASS: equipment ID priority, historical aliases, absent equipment rejected, other equipment/photos excluded, source unchanged');

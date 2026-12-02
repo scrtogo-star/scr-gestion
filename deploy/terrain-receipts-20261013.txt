@@ -1,0 +1,16 @@
+Deployment: 2026-10-13 - terrain submission receipts
+Host: 178.104.43.62 / app.scrtogo.com
+Release: /opt/scr-app/releases/20261013-terrain-receipts
+External backup: scr-live-20261013T193105Z (verified; no full restore test this deployment)
+Previous image: sha256:c4a019762aaf23f5f4b92ae54f59c259928893904e8255a8651af04f8e9895dd
+Deployed image: sha256:f2bd43189e1de824f5c2488808d1b6eb9b6b46737bed8d82888e142dac5112eb
+Rollback image tag: scr-app-rollback:terrain-receipts-20261013
+Scope: public/app.js, public/index.html, public/terrain/app.js,
+public/terrain/index.html, public/terrain/styles.css, public/terrain/sw.js.
+Only app service recreated. No database or volume reset.
+Before/after fingerprints identical for clients, client_sites, equipment_assets,
+reports, quotes, invoices, expenses, spare_parts.
+HTTPS / and /terrain/ returned successfully with new version markers.
+Container running; startup log normal. JavaScript syntax checked in deployed image.
+No real production report submitted for verification.
+Existing portal MFA login and exclusive client access changes preserved.

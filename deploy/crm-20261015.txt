@@ -1,0 +1,26 @@
+Deployment CRM - 2026-10-15
+
+Target: /opt/scr-app on 178.104.43.62, https://app.scrtogo.com
+External backup: scr-live-20261015T103043Z, verified archive.
+No complete restore exercise performed during this deployment.
+Rollback image: scr-app-rollback:crm-20261015
+Previous sources: /opt/scr-app/releases/20261015-crm/previous-source.tar
+New image: sha256:5c385ee9556817f05aa80f9976f15e1ca3b2a468e7e02e90dbf21a8844dfbb06
+
+Scope: CRM opportunities, activities, notes, follow-ups, linked quotes,
+client request inbox and portal acknowledgement. Optional Microsoft mail
+connector included but not configured or enabled. Production compose unchanged.
+Only app service rebuilt/recreated. No volume or production data deleted.
+
+Verification:
+- Pre/post hashes identical for existing business tables in fingerprint-crm.py.
+- Additive crm_activities, client_request_notifications, opportunities.crm present.
+- Existing client request retained.
+- HTTPS root, main JS, CRM JS/CSS, portal index/JS return 200 and match local hashes.
+- Anonymous CRM team/tasks and client requests endpoints return 401.
+- App running, PostgreSQL healthy, nginx unchanged; no errors in inspected startup logs.
+- Disk: 79% used, 7.6 GB available.
+- Local automated CRM and client-request tests passed before deployment.
+- Authenticated production end-to-end workflow not exercised; no test records created.
+
+Microsoft email configuration remains pending authorized tenant setup.

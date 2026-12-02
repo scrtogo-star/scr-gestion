@@ -1,0 +1,2 @@
+FROM scr-app-rollback:terrain-lookup-20260928
+COPY --chown=node:node server.js /app/server.js

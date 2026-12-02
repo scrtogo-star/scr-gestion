@@ -1,0 +1,37 @@
+const fs=require('fs'),os=require('os'),path=require('path'),vm=require('vm'),crypto=require('crypto'),assert=require('assert/strict'),{execFileSync}=require('child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'scr-crm-test-')),db=path.join(dir,'test.sqlite');
+const src=fs.readFileSync('server.js','utf8');
+const fn=n=>{const m=src.match(new RegExp('^(?:async )?function '+n+'\\([^]*?^\\}','m'));assert(m,n);return m[0];};
+const sql=q=>execFileSync('/usr/bin/sqlite3',['-json',db,q],{encoding:'utf8'});
+const all=q=>JSON.parse(sql(q)||'[]');let body={},response;
+sql(`CREATE TABLE opportunities(id TEXT PRIMARY KEY, client TEXT, status TEXT, amount REAL, margin REAL,payment TEXT); CREATE TABLE users(id TEXT,name TEXT,role TEXT,active INTEGER); INSERT INTO users VALUES('sales','Commercial','sales',1),('tech','Technicien','technician',1);`);
+sql(src.match(/CREATE TABLE IF NOT EXISTS crm_activities \([^]*?\n    \);/)[0]);
+const ctx=vm.createContext({crypto,Date,JSON,decodeURIComponent,canSeeCommercial:u=>['sales','manager'].includes(u.role),
+ sqliteAll:all,sqliteGet:q=>all(q)[0],sqliteExec:sql,sqlValue:v=>`'${String(v??'').replaceAll("'","''")}'`,readBody:async()=>body,send:(res,status,data)=>response={status,data}});
+vm.runInContext(['ensureOpportunityColumns','insertOpportunity','validateOpportunityPayload','crmTeam','validateCrmOwner','handleCrmApi'].map(fn).join('\n'),ctx);
+(async()=>{
+ ctx.ensureOpportunityColumns();ctx.ensureOpportunityColumns();
+ const p=ctx.validateOpportunityPayload({client:'PROSPECT TEST',amount:1000,crm:{ownerId:'sales',stage:'qualified',need:'Maintenance'}});
+ ctx.validateCrmOwner(p.crm);ctx.insertOpportunity({id:'opp',...p});
+ assert.equal(JSON.parse(all("SELECT crm FROM opportunities")[0].crm).stage,'qualified');
+ ctx.insertOpportunity({...all('SELECT * FROM opportunities')[0],crm:undefined,payment:'Partiel'});
+ assert.equal(JSON.parse(all('SELECT crm FROM opportunities')[0].crm).ownerId,'sales','old writers preserve CRM');
+ assert.throws(()=>ctx.validateCrmOwner({ownerId:'tech'}));
+ assert.throws(()=>ctx.validateOpportunityPayload({client:'X',amount:'invalid'}));
+ assert.throws(()=>ctx.validateOpportunityPayload({client:'X',nextFollowUp:'2026-02-30'}));
+ assert.throws(()=>ctx.validateOpportunityPayload({client:'X',crm:{stage:'lost'}}));
+ const route='/api/crm/opportunities/opp/activities',user={id:'sales',name:'Commercial',role:'sales'};
+ await ctx.handleCrmApi({method:'GET'},{},{role:'client_admin'},route);assert.equal(response.status,403);
+ await ctx.handleCrmApi({method:'GET'},{},{role:'technician'},route);assert.equal(response.status,403);
+ body={id:'note-12345',kind:'note',body:'Confidentiel',authorName:'Usurpation'};
+ await ctx.handleCrmApi({method:'POST'},{},user,route);assert.equal(response.status,201);assert.equal(response.data.activity.authorName,'Commercial');
+ await ctx.handleCrmApi({method:'POST'},{},user,route);assert.equal(response.status,200);assert.equal(all('select * from crm_activities').length,1);
+ body.body='Changed';await ctx.handleCrmApi({method:'POST'},{},user,route);assert.equal(response.status,409);
+ body={id:'task-12345',kind:'task',body:'Appeler',dueDate:'2026-10-16',assignedUserId:'sales'};
+ await ctx.handleCrmApi({method:'POST'},{},user,route);assert.equal(response.status,201);
+ body={completed:true};await ctx.handleCrmApi({method:'PATCH'},{},user,route+'/task-12345');assert.equal(response.status,200);
+ await ctx.handleCrmApi({method:'GET'},{},user,'/api/crm/tasks');assert.equal(response.data.tasks.length,0);
+ body={completed:true};await ctx.handleCrmApi({method:'PATCH'},{},user,route+'/note-12345');assert.equal(response.status,404);
+ assert(!fs.readFileSync('public/app.js','utf8').includes('value = opportunity.notes'));
+ console.log('PASS real SQLite: additive migration, old-writer preservation, private roles, owner/date/stage validation, immutable notes, trusted author, idempotency, task completion, no internal note copied to PDF.');
+})().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>fs.rmSync(dir,{recursive:true,force:true}));

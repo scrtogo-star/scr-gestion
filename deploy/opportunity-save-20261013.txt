@@ -1,0 +1,25 @@
+Correction interface opportunites - 13 octobre 2026
+
+Sauvegarde : scr-live-20261013T103224Z, controle archive reussi.
+Release : /opt/scr-app/releases/20261013-opportunity-save
+Rollback : scr-app-rollback:opportunity-save-20261013
+Fichiers : public/app.js, public/index.html.
+
+La reponse POST/PATCH alimente maintenant directement le pipeline et les
+suggestions de devis. Le second GET ne conditionne plus l'affichage du succes.
+Confirmation avec nom du prospect, conservation de l'identifiant pour eviter
+une nouvelle creation lors d'une seconde sauvegarde, verrouillage double clic,
+erreur visible et saisie preservee en cas d'echec.
+Aucune creation automatique de client.
+
+Test navigateur avec API simulee : creation, mise a jour, affichage immediat,
+suggestion dans devis, erreur reseau et preservation de la saisie : reussi.
+Pas d'erreur serveur recente observee. La cause exacte du premier echec utilisateur
+n'a pas ete reproduite : aucun nom de prospect ni message d'erreur n'a ete fourni.
+L'onglet signale etait file://.../public/index.html; l'utilisation doit se faire
+via https://app.scrtogo.com pour travailler sur les donnees de production.
+
+Publication terminee : image 3b157f125ad0, HTTPS OK et nouveau marqueur present.
+Tous les nombres d'enregistrements inchanges. Empreintes inchangees sauf factures :
+26FA00089 (Brouillon) porte une mise a jour a 10:33:23 pendant l'operation.
+Aucune restauration ni ecrasement de cette modification concurrente.

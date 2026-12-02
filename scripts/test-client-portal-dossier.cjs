@@ -1,0 +1,10 @@
+const vm=require('vm'),fs=require('fs'),assert=require('assert/strict');
+const source=fs.readFileSync('public/app.js','utf8');
+const state={clientPortalAccess:[{clientId:'bb',userId:'b',userName:'BB',userEmail:'bb@example.test',active:1,siteId:''},{clientId:'other',userId:'o',userName:'Other',active:1}]};
+const ctx=vm.createContext({state,roleCanAdminUsers:()=>true,encodeURIComponent,escapeHtml:s=>String(s??'').replaceAll('<','&lt;')});
+vm.runInContext(source.match(/^function clientPortalDossierPanel\([\s\S]*?^\}/m)[0],ctx);
+let html=ctx.clientPortalDossierPanel({id:'bb'});assert(html.includes('Voir le portail de ce client'));assert(html.includes('Voir son profil'));assert(html.includes('view=settings'));assert(!html.includes('previewUserId=o'));assert(!html.includes('Other'));
+state.clientPortalAccess[0].active=0;assert(!ctx.clientPortalDossierPanel({id:'bb'}).includes('previewUserId=b'));
+state.clientPortalAccess=[];assert(ctx.clientPortalDossierPanel({id:'bb'}).includes('Aucun compte'));
+ctx.roleCanAdminUsers=()=>false;assert.equal(ctx.clientPortalDossierPanel({id:'bb'}),'');
+console.log('PASS: dossier actions, profile deep link, client-only accounts, disabled/no access states');

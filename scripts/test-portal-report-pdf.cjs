@@ -1,0 +1,12 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync(process.env.PORTAL_FILE || 'public/portail-client/app.js','utf8');
+const start=source.indexOf('function reportRow('),end=source.indexOf('\nfunction ',start+1);
+const ctx=vm.createContext({escapeHtml:v=>String(v||''),formatDate:v=>v||'',reportPeriod:()=> 'Période de test'});
+vm.runInContext(source.slice(start,end),ctx);
+const html=ctx.reportRow({id:'bb/with spaces',reportNumber:'RAP-TEST'});
+const url=new URL(html.match(/href="([^"]+)"/)[1],'https://app.scrtogo.com');
+assert.equal(url.pathname,'/api/reports/bb%2Fwith%20spaces/print');
+for(const [key,value] of Object.entries({audience:'client',variant:'client-complete',template:'carlito',photoAppendix:'0',download:'1'}))assert.equal(url.searchParams.get(key),value);
+assert(!url.searchParams.has('format'));
+assert.match(html,/rel="noopener"/);
+console.log('PASS: portal uses full Carlito client PDF, encoded ID and explicit photo policy');

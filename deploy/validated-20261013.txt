@@ -1,0 +1,40 @@
+SCR Gestion - deploiement du 13 octobre 2026
+
+Sauvegarde externe : scr-live-20261013T101309Z
+Controle Borg archives : reussi. Pas de verification complete des blocs sur cette execution.
+Retour arriere : image scr-app-rollback:validated-20261013 (03ef6a3d980d).
+Release : /opt/scr-app/releases/20261013-validated
+Image finale : c710e76db1c8
+
+Publie :
+- Devis avec variantes non cumulatives, lignes communes, choix obligatoire avant acceptation.
+- Facturation limitee a la variante acceptee, PDF et message de devis sans cumul.
+- Depenses : edition, historique, pieces justificatives, reference, echeance, paiement,
+  rattachement client/site, filtres et pagination.
+- Badges PDF et apercu sans zone de perforation.
+- Synthese des rapports fondee sur les etats saisis (sans modifier les rapports existants).
+- Versions des ressources CSS/JS mises a jour pour invalider les anciens caches.
+
+Schema : ajout selectedVariant aux devis et sept colonnes aux depenses.
+Aucune suppression ou reinitialisation de base, aucun volume remplace.
+Empreintes des colonnes existantes avant/apres identiques pour :
+clients 33, sites 143, equipements 1417, rapports 884, devis 30,
+factures 35, depenses 1, articles stock 11.
+
+Tests reussis : variantes, prospects, revisions, remises, brouillons,
+ordre des lignes, liste 400 documents, depenses metier et navigateur,
+badges QR, catalogue stock, reception catalogue, pagination PDF et noms clients.
+
+Non publie :
+- public/terrain/* : differences de formulaires missions sans QR et profils;
+  tests unitaires FM200 passes mais parcours complet et synchronisation hors ligne a revalider.
+- scripts/professional_report.py : nouvelle presentation photos/tableaux;
+  tests gros volumes et actions BB passes, test report-anomaly-layout encore en echec
+  (attente du titre Actions prioritaires). Reste a qualifier avant publication.
+- public/portail-client/index.html : seuls les marqueurs de version different;
+  les JS et CSS fonctionnels sont deja identiques a la production.
+- Fichiers de demonstration, tests, donnees locales, anciens imports exclus.
+
+Important : la release part de l'image de production precedente et copie uniquement
+les sept fichiers applicatifs selectionnes. Ne pas ecraser tous les fichiers du
+serveur avec le dossier local tant que les ecarts Terrain/Rapports ne sont pas qualifies.

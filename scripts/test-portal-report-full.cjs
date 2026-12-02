@@ -1,0 +1,12 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const source=fs.readFileSync(process.env.SERVER_FILE || 'server.js','utf8');
+const start=source.indexOf('function getVisibleReport('),end=source.indexOf('\nfunction ',start+1);
+let reads=0,allowed=true,context=true;
+const full={id:'bb',status:'Valide',equipmentItems:[{assetCode:'EXT-1'}],photos:[{src:'photo'}],anomalyItems:[{description:'Constat'}]};
+const ctx=vm.createContext({isClientPortalUser:()=>true,portalContextFor:()=>context?{}:null,portalPublishedReports:()=>allowed?[{id:'bb',equipmentItems:[],photos:[]}]:[],sqliteGet:()=>{reads++;return full},normalizeReport:r=>r,sqlValue:v=>JSON.stringify(v)});
+vm.runInContext(source.slice(start,end),ctx);
+assert.equal(ctx.getVisibleReport('bb',{}),full);assert.equal(reads,1);
+assert.equal(ctx.getVisibleReport('other-client',{}),null);assert.equal(reads,1);
+allowed=false;assert.equal(ctx.getVisibleReport('bb',{}),null);assert.equal(reads,1);
+context=false;assert.equal(ctx.getVisibleReport('bb',{}),null);assert.equal(reads,1);
+console.log('PASS: complete published report, unauthorized/unpublished/other-client denied before full read');

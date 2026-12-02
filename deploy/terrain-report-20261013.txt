@@ -1,0 +1,23 @@
+Terrain et Rapports - 13 octobre 2026
+
+Sauvegarde externe : scr-live-20261013T102237Z, controle archives reussi.
+Image : 48a9f379d0f844e509e982fc2b7ba4c179e28c30ef1535489ae7c500ce898502
+Rollback : scr-app-rollback:terrain-report-20261013 (c710e76db1c8).
+Release : /opt/scr-app/releases/20261013-terrain-report
+
+Publie : public/terrain/{app.js,index.html,styles.css,sw.js}, scripts/professional_report.py.
+Formulaires missions sans QR, profils par intervention, presentation FM200,
+registre compact et mise en page photo/legende dans le rapport professionnel.
+Cache Terrain v27. Nettoyage limite aux anciens caches SCR Terrain.
+Portail client : ressources JS/CSS deja synchronisees, pas de remplacement inutile.
+
+Verifications : tests Terrain (FM200, identite, types, photos, recherche, bootstrap),
+mission sans QR avec reprise apres interruption reseau (API simulee),
+rapports 0 a 1000 equipements, emplacement des actions et photos, limites PDF,
+inspection visuelle registre et annexe photographique.
+Le test anomaly-layout a ete adapte au tableau unique trie par priorite deja utilise.
+
+Seul le conteneur applicatif a redemarre. Aucun volume ni schema modifie.
+Empreintes des donnees metier avant/apres identiques. HTTPS Terrain et service worker : 200.
+Les PDF deja publies/figes ne sont pas remplaces par cette livraison.
+Un essai reel sur iPhone/Android reste recommande pour la camera et le mode hors ligne.

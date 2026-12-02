@@ -1,0 +1,62 @@
+{
+  "name": "SCR Terrain",
+  "short_name": "SCR Terrain",
+  "description": "Application mobile terrain SCR pour scanner les QR codes, contrôler les équipements et soumettre les interventions.",
+  "id": "/terrain/",
+  "start_url": "/terrain/",
+  "scope": "/terrain/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#F8F9FA",
+  "theme_color": "#C8102E",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/terrain/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/terrain/icons/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/terrain/icons/icon-384.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/terrain/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/terrain/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Scanner QR",
+      "short_name": "Scanner",
+      "description": "Ouvrir SCR Terrain pour scanner un équipement.",
+      "url": "/terrain/#scanner",
+      "icons": [{ "src": "/terrain/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Nouvelle intervention",
+      "short_name": "Intervention",
+      "description": "Démarrer un contrôle terrain.",
+      "url": "/terrain/",
+      "icons": [{ "src": "/terrain/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

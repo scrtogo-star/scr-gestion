@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SCR - QR recette Android</title>
+  <style>
+    :root {
+      --red: #c62828;
+      --ink: #111827;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --soft: #f8f9fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--soft);
+      color: var(--ink);
+      font-family: Avenir, Inter, Arial, sans-serif;
+    }
+    .toolbar {
+      position: sticky;
+      top: 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 18px;
+      background: rgba(248, 249, 250, .94);
+      border-bottom: 1px solid var(--line);
+    }
+    .toolbar strong { color: var(--red); }
+    button {
+      border: 0;
+      border-radius: 7px;
+      background: var(--red);
+      color: white;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    main {
+      width: min(100%, 210mm);
+      margin: 18px auto;
+      background: white;
+      padding: 16mm;
+      box-shadow: 0 14px 45px rgba(17, 24, 39, .12);
+    }
+    header {
+      border-bottom: 3px solid var(--red);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 24px; letter-spacing: 0; }
+    p { margin: 6px 0 0; color: var(--muted); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    article {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      break-inside: avoid;
+      text-align: center;
+    }
+    article img {
+      width: 100%;
+      max-width: 180px;
+      aspect-ratio: 1;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      background: white;
+    }
+    article strong {
+      display: block;
+      color: var(--ink);
+      font-size: 18px;
+      margin-bottom: 4px;
+    }
+    article span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .manual {
+      margin-top: 18px;
+      border: 1px dashed var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    @media print {
+      body { background: white; }
+      .toolbar { display: none; }
+      main { margin: 0; width: auto; box-shadow: none; }
+      @page { size: A4 portrait; margin: 12mm; }
+    }
+    @media (max-width: 760px) {
+      main { margin: 0; padding: 18px; }
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <strong>SCR - QR recette Android</strong>
+    <button onclick="window.print()">Imprimer</button>
+  </div>
+  <main>
+    <header>
+      <h1>Étiquettes QR de recette terrain</h1>
+      <p>Ces QR codes sont dédiés au test Android V1 et ne concernent pas les données Moov.</p>
+    </header>
+    <section class="grid" id="qrGrid"></section>
+    <div class="manual">
+      Si la caméra ne lit pas le QR, saisir manuellement le code équipement dans le champ QR de l'application.
+    </div>
+  </main>
+  <script>
+    const assets = [
+      ["RECETTE-EXT-001", "Extincteur", "Hall accueil"],
+      ["RECETTE-RIA-001", "RIA", "Couloir technique"],
+      ["RECETTE-SSI-001", "Détection incendie", "Local sécurité"]
+    ];
+    const origin = window.location.origin;
+    const grid = document.querySelector("#qrGrid");
+    grid.innerHTML = assets.map(([code, type, location]) => {
+      const url = `${origin}/scr-code/#equipment/${encodeURIComponent(code)}`;
+      const image = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+      return `<article>
+        <img src="${image}" alt="QR ${code}">
+        <strong>${code}</strong>
+        <span>${type} · ${location}</span>
+        <span>${url}</span>
+      </article>`;
+    }).join("");
+  </script>
+</body>
+</html>

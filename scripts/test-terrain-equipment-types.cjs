@@ -1,0 +1,16 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('public/terrain/app.js','utf8');
+const inputs={'#terrainEquipmentType':{value:'Extincteur CO₂'},'#terrainCapacity':{value:'10 kg'},'#terrainCustomType':{value:'Extincteur mousse'}};
+const ctx=vm.createContext({state:{asset:{equipmentType:'Extincteur poudre ABC',capacity:'9 kg',equipmentFamily:'Extincteur'}},document:{querySelector:s=>inputs[s]},escapeHtml:s=>String(s||'').replaceAll('<','&lt;')});
+vm.runInContext(fs.readFileSync('public/equipment-types.js','utf8'),ctx);
+vm.runInContext(source.slice(source.indexOf('const checkFields ='),source.indexOf('const interventionProfiles =')),ctx);
+vm.runInContext(source.slice(source.indexOf('function terrainEquipmentFields('),source.indexOf('function controlView(')),ctx);
+const keys=type=>ctx.terrainCheckFields(type).map(x=>x[0]);
+assert(keys('Extincteur CO₂').includes('weight'));assert(!keys('Extincteur CO₂').includes('powder'));assert(!keys('Extincteur CO2').includes('pressure'));
+assert(keys('Extincteur poudre ABC').includes('powder'));assert(!keys('Extincteur poudre ABC').includes('weight'));
+assert(!keys('Extincteur eau + additif').includes('powder'));assert(!keys('Extincteur eau pulvérisée').includes('weight'));
+assert.equal(ctx.terrainEquipmentPatch().capacity,'10 kg');assert.equal(ctx.terrainEquipmentPatch().equipmentType,'Extincteur CO₂');assert.equal(ctx.terrainEquipmentPatch().category,'Extincteur CO₂');
+inputs['#terrainEquipmentType'].value='__other';assert.equal(ctx.terrainEquipmentPatch().equipmentType,'Extincteur mousse');
+const html=ctx.terrainEquipmentFields({equipmentType:'Type existant',capacity:'50 L'});assert(html.includes('Type existant'));assert(html.includes('50 L'));assert(html.includes('Extincteur eau + additif'));assert(html.includes('Extincteur CO₂'));
+assert.equal(ctx.state.asset.equipmentType,'Extincteur poudre ABC');
+console.log('PASS: shared catalogue, CO2 including Unicode, water/additive, powder, custom type/capacity, no asset mutation before save');

@@ -1,0 +1,13 @@
+Release: /opt/scr-app/releases/20261013-client-documents
+Host: 178.104.43.62 / app.scrtogo.com
+Backup: scr-live-20261013T211917Z, verified archive (full_data_check=false).
+Image: sha256:b658427b8189eac3dd0d908a2ffd0073a011ba18add835963b978a3d7de3ca06
+Rollback: scr-app-rollback:client-documents-20261013
+Scope: server.js, public/app.js, public/index.html, public/styles.css.
+Only app container recreated; no database reset, volume deletion or customer document publication.
+Tests passed: test-client-documents.cjs, test-client-documents-ui.cjs,
+test-portal-exclusive-client.cjs; JavaScript syntax checked in image.
+HTTPS root available; public app.js matches local file exactly.
+CSS/JS version marker: 20261013-client-documents.
+Unauthenticated client-documents API returns 401. Startup logs normal.
+No live customer file uploaded for testing; publish/hide tested with isolated fixtures.

@@ -1,0 +1,22 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const {spawnSync}=require('node:child_process');
+const {reportCoverage}=require('./report-coverage.cjs');
+const sqlValue=value=>"'"+String(value).replaceAll("'","''")+"'";
+const sqliteAll=sql=>{
+ const result=spawnSync('sqlite3',['-readonly','-json','data/scr.sqlite',sql],{encoding:'utf8',maxBuffer:32*1024*1024});
+ if(result.status)throw Error(result.stderr);
+ return JSON.parse(result.stdout||'[]');
+};
+const source=fs.readFileSync('server.js','utf8');
+const start=source.indexOf('    if (pathname === "/api/reports/coverage"');
+const end=source.indexOf('\n    if (pathname === "/api/reports"',start);
+const client=sqliteAll('SELECT clientId FROM equipment_assets WHERE active=1 GROUP BY clientId ORDER BY count(*) DESC LIMIT 1;')[0];
+let response;
+const ctx=vm.createContext({reportCoverage,sqlValue,sqliteAll,sqliteGet:sql=>sqliteAll(sql)[0],send:(_,status,body)=>{response={status,body}},res:{},req:{method:'GET'},pathname:'/api/reports/coverage',url:new URL('http://localhost/api/reports/coverage?clientId='+client.clientId),user:{role:'manager'},userBaseRole:u=>u.role});
+const run=()=>vm.runInContext('(function(){'+source.slice(start,end)+'})()',ctx);
+run();assert.equal(response.status,200);assert.equal(response.body.counts.total,response.body.equipment.length);assert.equal(response.body.counts.total,response.body.counts.controlled+response.body.counts.missing);
+console.log('PASS readonly SQL route',response.body.counts);
+ctx.user={role:'technician'};run();assert.equal(response.status,403);
+ctx.user={role:'client_qhse'};run();assert.equal(response.status,403);
+ctx.user={role:'manager'};ctx.url=new URL('http://localhost/api/reports/coverage?clientId=invalid');run();assert.equal(response.status,400);
+console.log('PASS role protection and invalid client');

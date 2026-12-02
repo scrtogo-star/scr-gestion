@@ -1,0 +1,27 @@
+Correction acces portail exclusif - 13 octobre 2026
+
+Sauvegarde externe verifiee : scr-live-20261013T165101Z
+Controle archive reussi, full_data_check=false.
+Release : /opt/scr-app/releases/20261013-exclusive-client
+Rollback code : scr-app-rollback:exclusive-client-20261013
+Image : 27ebbfad0d75b957d5dda44ca437bc299a5fbaaccb003b7452ab6377d473e444
+Fichiers : server.js, public/app.js, public/index.html.
+
+Deux chemins d'affectation utilisent une transaction desactivant les anciens
+clients avant d'enregistrer le nouveau. Sites du meme client conserves.
+Sessions de l'utilisateur revoquees lors de la modification de son acces.
+Requetes visant un client non autorise refusees, sans repli sur un autre client.
+Anciens comptes avec plusieurs entreprises actives bloques par precaution.
+Comptes internes SCR exclus des formulaires de rattachement client.
+
+Correction ciblee autorisee : josias_k@hotmail.com conserve ARCEP uniquement.
+Ancien acces BB desactive et conserve dans l'historique. Aucun compte supprime,
+aucun mot de passe modifie. Evenement ajoute au dossier ARCEP.
+Snapshots acces avant/apres dans le repertoire de release.
+
+Tests : affectation exclusive, multi-sites, sessions, isolation fichiers via
+portalAccessRowsFor, URL client etranger, role interne, mot de passe, formulaire.
+Controle avec code deploye et donnees production en lecture seule : ARCEP seul,
+demande bootstrap BB rejetee 403. Pas de connexion interactive au nom du client.
+Empreintes clients/sites/equipements/rapports/devis/factures/depenses/pieces
+identiques avant/apres. Site HTTPS repond ; logs demarrage sans erreur.

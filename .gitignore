@@ -1,0 +1,37 @@
+# Donnees et sauvegardes : ne JAMAIS envoyer sur GitHub
+data/
+backups/
+private-server-backups/
+chiffrement de recuperation scr app/
+*.sqlite
+*.sqlite.*
+*.db
+*.bak
+
+# Secrets
+.env
+.env.*
+!.env.production.example
+*.pem
+*.key
+passphrase
+repository-key
+
+# Documents clients / generes
+output/
+outputs/
+reports/
+tmp/
+*.docx
+*.xlsx
+*.zip
+deploy/source-assets-archive/
+deploy/*-journal.txt
+
+# Dependances et systeme
+node_modules/
+.pnpm-store/
+__pycache__/
+*.pyc
+.DS_Store
+*.log

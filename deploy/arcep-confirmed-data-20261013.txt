@@ -1,0 +1,12 @@
+Corrections ARCEP confirmees par la Direction - 13 octobre 2026
+Sauvegarde externe verifiee : scr-live-20261013T174058Z (full_data_check=false).
+Snapshot avant correction : /opt/scr-app/releases/20261013-arcep-confirmed-data/reports-before.json
+
+RAP-2026-0766 / EXT-ARCEP-026 : observation et resume confirmant le
+repositionnement des etiquettes QR effectue, remplacent la mention a confirmer.
+RAP-2026-0853 / SYS-ARCEP-001 : fmB1Poids=91 conserve ; fmB1Agent et fmB1Tare
+vides, pas zero. Anciennes valeurs 63 et 58,9 conservees uniquement en historique.
+Autres donnees techniques, photos et signatures conservees.
+Deux rapports remis Soumis validation pour revalidation apres correction.
+Historique avant/apres et evenements dossier client ajoutes.
+Simulation puis transaction verifiee, aucun rapport publie, aucun deploiement code.

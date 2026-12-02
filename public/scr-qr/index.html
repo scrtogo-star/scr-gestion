@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SCR-QR | Gestion extincteurs</title>
+    <link rel="stylesheet" href="/scr-qr/styles.css?v=20260722-scr-red-b71c1c-1">
+  </head>
+  <body>
+    <header class="app-shell topbar">
+      <div class="brand">
+        <img src="/assets/1.scr-logo-officiel.webp" alt="SCR SARL">
+        <div>
+          <p class="eyebrow">SCR-QR</p>
+          <h1>Referentiel QR extincteurs</h1>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <span>Document de reference</span>
+        <strong>Version 1.0</strong>
+        <small>Application SCR QR Code</small>
+      </div>
+    </header>
+
+    <main class="app-shell">
+      <section class="hero-panel">
+        <div>
+          <p class="eyebrow red">Objectif</p>
+          <h2>Identifier, controler et classer automatiquement l'etat final d'un extincteur.</h2>
+          <p>
+            Le QR Code reste permanent et contient uniquement l'identifiant de l'equipement.
+            SCR-QR recupere ensuite le client, le site, l'historique et applique la matrice de gravite.
+          </p>
+        </div>
+        <div class="hero-card">
+          <span class="target-icon" aria-hidden="true"></span>
+          <strong>Regle principale</strong>
+          <p>Etat final = gravite la plus elevee detectee pendant le controle.</p>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <article class="panel">
+          <div class="panel-title">
+            <div>
+              <p class="eyebrow">1. Lecture QR</p>
+              <h2>Rechercher un extincteur</h2>
+            </div>
+            <span class="pill">QR permanent</span>
+          </div>
+          <label for="assetSearch">Numero QR / identifiant unique</label>
+          <div class="search-row">
+            <input id="assetSearch" type="text" value="SCR-EXT-0001" autocomplete="off">
+            <button id="loadAssetBtn" type="button">Ouvrir</button>
+          </div>
+          <div class="quick-list" id="quickList"></div>
+          <div class="asset-summary" id="assetSummary"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-title">
+            <div>
+              <p class="eyebrow">2. Matrice</p>
+              <h2>Niveaux de gravite</h2>
+            </div>
+          </div>
+          <div class="severity-list" id="severityList"></div>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title">
+          <div>
+            <p class="eyebrow">3. Controle terrain ou atelier</p>
+            <h2>Points de controle extincteur</h2>
+          </div>
+          <button class="ghost" id="resetBtn" type="button">Reinitialiser</button>
+        </div>
+        <div class="checks-grid" id="checksGrid"></div>
+      </section>
+
+      <section class="result-panel" id="resultPanel">
+        <div>
+          <p class="eyebrow">Etat final automatique</p>
+          <h2 id="finalState">-</h2>
+          <p id="finalDescription">Aucun controle charge.</p>
+        </div>
+        <div class="score-card">
+          <span>Score retenu</span>
+          <strong id="finalScore">0</strong>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <article class="panel">
+          <div class="panel-title">
+            <div>
+              <p class="eyebrow">4. Actions</p>
+              <h2>Suite proposee</h2>
+            </div>
+          </div>
+          <div id="actionList" class="action-list"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-title">
+            <div>
+              <p class="eyebrow">5. Fiche QR</p>
+              <h2>Etiquette equipement</h2>
+            </div>
+          </div>
+          <div class="qr-card">
+            <canvas id="qrCanvas" width="148" height="148" aria-label="Etiquette QR visuelle"></canvas>
+            <div>
+              <strong id="qrLabel">SCR-EXT-0001</strong>
+              <p>Le QR contient uniquement l'identifiant. Les donnees restent dans la base SCR.</p>
+              <button id="printBtn" type="button">Imprimer la fiche</button>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="app-shell footer">
+      <span>Securite</span>
+      <span>Expertise</span>
+      <span>Engagement</span>
+      <span>Confiance</span>
+    </footer>
+
+    <script src="/scr-qr/app.js" defer></script>
+  </body>
+</html>

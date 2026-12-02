@@ -1,0 +1,11 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const s=fs.readFileSync('public/app.js','utf8');const ctx=vm.createContext({});
+vm.runInContext(s.slice(s.indexOf('function mergeReportContentEdits('),s.indexOf('async function openReportContentEditor(')),ctx);
+const original={summary:'Original',anomalies:'',recommendations:'',typeDetails:{conclusion:'Original conclusion',observations:''},anomalyItems:[{id:'a',equipmentRef:'EXT-001',description:'Defaut',recommendation:'Avant'}],photos:[{src:'data:image/png;base64,YQ==',caption:'Photo',category:'control'}]};
+const body={summary:'Mon résumé',anomalies:'',recommendations:'',observations:'',conclusion:'Original conclusion',anomalyEdits:[{index:0,equipmentRef:'EXT-001',description:'Defaut',recommendation:'Réparer'}],photoEdits:[{index:0,caption:'Photo',category:'control',equipmentRef:''}],addedPhotos:[]};
+const latest=structuredClone(original);latest.typeDetails.observations='Clarification direction';latest.photos[0].equipmentRef='EXT-001';latest.anomalyItems.push({id:'b',equipmentRef:'EXT-002',description:'Reserve',recommendation:'Vérifier'});
+const result=ctx.mergeReportContentEdits(original,latest,body);
+assert.equal(result.summary,'Mon résumé');assert.equal(result.observations,'Clarification direction');assert.equal(result.anomalyEdits[0].recommendation,'Réparer');assert.equal(result.photoEdits.length,0);
+latest.summary='Modification concurrente';assert.throws(()=>ctx.mergeReportContentEdits(original,latest,body),/Conflit/);
+latest.summary=original.summary;latest.anomalyItems[0].recommendation='Autre correction';assert.throws(()=>ctx.mergeReportContentEdits(original,latest,body),/Conflit/);
+console.log('PASS: independent edits merged, same-field conflicts blocked, restored links preserved');

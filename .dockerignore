@@ -1,0 +1,10 @@
+data
+private-server-backups
+output
+tmp
+node_modules
+.pnpm-store
+.git
+.DS_Store
+*.log
+SCR-ERP.docx

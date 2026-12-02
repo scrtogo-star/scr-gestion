@@ -1,0 +1,6 @@
+const fs=require('fs'),cp=require('child_process');
+const variants=require('../public/quote-variants.js');
+const document={quoteNumber:'TEST-VARIANTES',client:'CLIENT TEST',subject:'Deux solutions alternatives',quoteDate:'2026-11-06',validUntil:'2026-12-06',taxRate:0.18,terms:'COMMUN A NE PAS AFFICHER',notes:'NOTE COMMUNE',globalDiscount:{mode:'amount',value:0},lines:[{description:'Solution A',variant:'A',quantity:1,unit:'U',unitPrice:100000,total:100000},{description:'Solution B',variant:'B',quantity:1,unit:'U',unitPrice:200000,total:200000}],variantConditions:[{name:'A',terms:'ACOMPTE ALPHA 50 %',executionDelay:'7 jours',validUntil:'2026-12-01',notes:'EXCLUSION ALPHA'},{name:'B',terms:'ACOMPTE BETA 30 %',executionDelay:'21 jours',validUntil:'2026-12-15',notes:'EXCLUSION BETA'}]};
+document.variantTotals=variants.summarize(document).map(v=>({...v,...variants.conditions(document,v.name)}));
+fs.writeFileSync('tmp/variant-conditions-prod/test.json',JSON.stringify({document,kind:'quote'}));
+cp.execFileSync('/Users/josias/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3',['scripts/generate_financial_pdf.py','--kind','quote','--input','tmp/variant-conditions-prod/test.json','--output','tmp/variant-conditions-prod/test.pdf']);

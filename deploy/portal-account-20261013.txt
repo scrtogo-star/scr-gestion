@@ -1,0 +1,20 @@
+Publication correction confirmation acces client - 13 octobre 2026
+
+Sauvegarde externe : scr-live-20261013T154351Z
+Controle archive reussi (verified=true, full_data_check=false).
+Release : /opt/scr-app/releases/20261013-portal-account
+Rollback : scr-app-rollback:portal-account-20261013
+Image : fcc4246d3ad606441525fe8de0f1bb2bb5fb16af41c83915e7f3b908bbc5ea72
+Fichiers : public/app.js, public/index.html uniquement.
+
+Confirmation immediatement issue de la reponse POST, sans dependance a deux GET.
+Protection double soumission et message explicite en cas d'erreur reseau.
+Test automatique succes/echec et controle syntaxique passes.
+HTTPS et marqueur 20261013-portal-account-save verifies.
+Empreintes avant/apres identiques pour clients, sites, equipements, rapports,
+devis, factures, depenses et pieces.
+Aucune modification volontaire de compte ni mot de passe.
+Seul le conteneur applicatif a ete recree, aucun volume supprime.
+Logs de demarrage sans erreur.
+Pas de creation de compte en production pour tester : verification utilisateur
+restant a effectuer avec le formulaire reel.

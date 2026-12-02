@@ -1,0 +1,19 @@
+{
+  "name": "scr-gestion-terrain",
+  "version": "1.0.0",
+  "description": "Application SCR de suivi terrain et commercial avec acces par roles.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "build:charts": "esbuild src/dashboard-charts.jsx --bundle --minify --format=iife --global-name=SCRDashboardChartsBundle --outfile=public/dashboard-charts.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.1",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "recharts": "^3.10.0"
+  }
+}

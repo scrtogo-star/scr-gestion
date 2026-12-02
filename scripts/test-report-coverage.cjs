@@ -1,0 +1,11 @@
+const assert = require('node:assert/strict');
+const { reportCoverage } = require('./report-coverage.cjs');
+const assets = [{ id: 'a', assetCode: 'NEW', technicalData: JSON.stringify({ previousCodes: ['OLD'] }) }, { id: 'b', assetCode: 'B' }, { id: 'c', assetCode: 'C' }];
+const report = (id, items, details = {}) => ({ id, visitDate: '2026-09-18', equipmentItems: JSON.stringify(items), typeDetails: JSON.stringify(details) });
+const reports = [report('1', [{ assetId: 'a' }, { assetId: 'a' }], { _mainReportId: 'main' }), report('2', [{ reference: 'old' }]), report('main', [{ assetId: 'a' }, { assetId: 'b' }], { consolidated: true }), report('copy', [{ assetId: 'c' }], { _sourceReportIds: ['1'] }), report('3', [{ assetId: 'outside', assetCode: 'C' }]), report('4', [{ assetId: 'b' }])];
+const before = JSON.stringify({ assets, reports });
+assert.deepEqual(reportCoverage(assets, reports).counts, { total: 3, controlled: 2, missing: 1, multiple: 1 });
+assert.equal(JSON.stringify({ assets, reports }), before);
+assert.deepEqual(reportCoverage([], reports).counts, { total: 0, controlled: 0, missing: 0, multiple: 0 });
+assert.equal(reportCoverage([{id:'a',assetCode:'SAME'}, {id:'b',assetCode:'SAME'}], [report('1',[{reference:'SAME'}])]).counts.controlled, 0);
+console.log('PASS coverage: UUID priority, aliases, duplicate rows, linked source controls, consolidated exclusions, ambiguous codes, empty client, no mutations');

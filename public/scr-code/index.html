@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SCR Code | Plateforme SCR</title>
+    <link rel="stylesheet" href="styles.css?v=20261020-qr-multisite" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="scr-official-logo" src="/assets/1.scr-logo-officiel.webp" alt="SCR Sécurité Incendie" />
+      </div>
+      <nav aria-label="Navigation principale">
+        <button class="nav-item active" data-view="dashboard">Tableau de bord</button>
+        <button class="nav-item" data-view="clients">Clients</button>
+        <button class="nav-item" data-view="sites">Sites</button>
+        <button class="nav-item" data-view="assets">Équipements</button>
+        <button class="nav-item" data-view="intervention">Interventions</button>
+        <button class="nav-item" data-view="reports">Rapports</button>
+        <button class="nav-item" data-view="anomalies">Anomalies</button>
+        <button class="nav-item" data-view="validations">Validations</button>
+        <button class="nav-item" data-view="documents">Documents</button>
+        <button class="nav-item" data-view="imports">Import Excel</button>
+        <button class="nav-item" data-view="state-engine">Paramètres</button>
+      </nav>
+      <div class="side-note">
+        <span>Plateforme unique</span>
+        <a href="/terrain/">Application terrain mobile</a>
+        <a href="/">Retour à SCR Gestion</a>
+      </div>
+    </aside>
+
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Plateforme SCR unifiée</p>
+          <h1 id="pageTitle">Tableau de bord</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="session-pill" id="centralSessionBadge">Session SCR Gestion</span>
+          <button class="ghost-button" id="printQrLabelsButton" type="button">Imprimer QR codes</button>
+          <button class="ghost-button" id="importExcelButton" type="button">Import Excel MOOV</button>
+          <button class="ghost-button" id="bulkAssetButton" type="button">Création en masse</button>
+          <button class="primary-button" id="newAssetButton">Nouvel équipement</button>
+        </div>
+      </header>
+
+      <section class="view active" id="dashboard">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="panel-grid">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Échéances prioritaires</h2>
+              <span id="dueCount">0 équipement</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Client</th>
+                    <th>Emplacement</th>
+                    <th>Prochaine échéance</th>
+                    <th>Rappel</th>
+                    <th>État</th>
+                  </tr>
+                </thead>
+                <tbody id="dueTable"></tbody>
+              </table>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Répartition du parc</h2>
+              <span>Portatifs / sur roues</span>
+            </div>
+            <div id="categoryBars" class="bars"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="assets">
+        <section class="toolbar">
+          <label class="search-field">
+            <span>Recherche</span>
+            <input id="assetSearch" type="search" placeholder="Client, site, code, marque..." />
+          </label>
+          <label>
+            <span>Filtrer par état</span>
+            <select id="stateFilter">
+              <option value="">Tous les états</option>
+              <option>Conforme</option>
+              <option>À corriger</option>
+              <option>Maintenance requise</option>
+              <option>Recharge requise</option>
+              <option>Hors service</option>
+              <option>À remplacer</option>
+            </select>
+          </label>
+          <label class="qr-scan-field">
+            <span>Scan technicien / code QR</span>
+            <input id="qrScanInput" placeholder="Scanner ou saisir EXT-MOOV-..." />
+          </label>
+          <button class="ghost-button" id="openScannedAssetButton" type="button">Ouvrir la fiche</button>
+        </section>
+        <section class="assets-layout">
+          <div class="asset-list" id="assetList"></div>
+          <article class="asset-detail" id="assetDetail"></article>
+        </section>
+      </section>
+
+      <section class="view" id="anomalies">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Registre des anomalies</h2>
+            <span>Anomalies issues des derniers contrôles</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Équipement</th>
+                  <th>Client</th>
+                  <th>Anomalie</th>
+                  <th>Gravité</th>
+                  <th>Photo</th>
+                  <th>Action recommandée</th>
+                </tr>
+              </thead>
+              <tbody id="anomalyTable"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="state-engine">
+        <div class="panel-grid">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Paramètres du référentiel SCR</h2>
+              <span>Priorité SCR par niveau maximal</span>
+            </div>
+            <div class="state-scale" id="stateScale">
+              <article class="state-level">
+                <strong>Niveau 0</strong>
+                <span class="status">Conforme</span>
+                <p>Équipement opérationnel.</p>
+              </article>
+              <article class="state-level">
+                <strong>Niveau 1</strong>
+                <span class="status warn">À corriger</span>
+                <p>Anomalie mineure sans impact immédiat.</p>
+              </article>
+              <article class="state-level">
+                <strong>Niveau 2</strong>
+                <span class="status warn">Maintenance requise</span>
+                <p>Intervention technique nécessaire.</p>
+              </article>
+              <article class="state-level">
+                <strong>Niveau 3</strong>
+                <span class="status warn">Recharge requise</span>
+                <p>Recharge ou diagnostic de perte nécessaire.</p>
+              </article>
+              <article class="state-level">
+                <strong>Niveau 4</strong>
+                <span class="status danger">Hors service</span>
+                <p>Équipement indisponible temporairement.</p>
+              </article>
+              <article class="state-level">
+                <strong>Niveau 5</strong>
+                <span class="status danger">À remplacer</span>
+                <p>Équipement à retirer du parc.</p>
+              </article>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Règles de contrôle</h2>
+              <span>Correspondance anomalie → état final</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Point</th>
+                    <th>Constat</th>
+                    <th>État calculé</th>
+                    <th>Niveau</th>
+                  </tr>
+                </thead>
+                <tbody id="stateRuleTable">
+                  <tr>
+                    <td>Étiquette / QR Code</td>
+                    <td>Illisible ou absent</td>
+                    <td><span class="status warn">À corriger</span></td>
+                    <td>1</td>
+                  </tr>
+                  <tr>
+                    <td>Flexible</td>
+                    <td>Usé</td>
+                    <td><span class="status warn">Maintenance requise</span></td>
+                    <td>2</td>
+                  </tr>
+                  <tr>
+                    <td>Flexible</td>
+                    <td>Fissuré, percé ou manquant</td>
+                    <td><span class="status danger">Hors service</span></td>
+                    <td>4</td>
+                  </tr>
+                  <tr>
+                    <td>Corps / cuve</td>
+                    <td>Corrosion grave ou perforante</td>
+                    <td><span class="status danger">À remplacer</span></td>
+                    <td>5</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="intervention">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Fiche technicien</h2>
+            <span>Calcul automatique selon gravité SCR</span>
+          </div>
+          <form id="interventionForm" class="intervention-grid">
+            <label>
+              <span>Équipement scanné</span>
+              <select id="interventionAsset"></select>
+            </label>
+            <label>
+              <span>Type d’intervention</span>
+              <select id="interventionType">
+                <option>Contrôle périodique</option>
+                <option>Maintenance préventive</option>
+                <option>Maintenance corrective</option>
+                <option>Recharge</option>
+                <option>Mise en service</option>
+                <option>Réforme</option>
+              </select>
+            </label>
+            <label>
+              <span>Technicien</span>
+              <input id="technicianName" placeholder="Nom du technicien" />
+            </label>
+            <label>
+              <span>Flexible</span>
+              <select name="hose">
+                <option>Conforme</option>
+                <option>Usé</option>
+                <option>Fissuré</option>
+                <option>Percé</option>
+                <option>Manquant</option>
+              </select>
+            </label>
+            <label>
+              <span>Goupille / scellé</span>
+              <select name="pin">
+                <option>Conforme</option>
+                <option>Brisé</option>
+                <option>Endommagé</option>
+                <option>Absente</option>
+              </select>
+            </label>
+            <label>
+              <span>Pression</span>
+              <select name="pressure">
+                <option>Conforme</option>
+                <option>Faible</option>
+                <option>Critique</option>
+                <option>Surpression</option>
+              </select>
+            </label>
+            <label>
+              <span>Corps / cuve</span>
+              <select name="body">
+                <option>Conforme</option>
+                <option>Corrosion légère</option>
+                <option>Corrosion grave</option>
+                <option>Corrosion perforante</option>
+                <option>Bosselé</option>
+                <option>Fuite</option>
+              </select>
+            </label>
+            <label>
+              <span>Étiquette / QR Code</span>
+              <select name="qr">
+                <option>Conforme</option>
+                <option>Illisible</option>
+                <option>Absent</option>
+              </select>
+            </label>
+            <label>
+              <span>Poids CO₂</span>
+              <select name="weight">
+                <option>Conforme</option>
+                <option>Sous-poids</option>
+                <option>Non vérifié</option>
+              </select>
+            </label>
+            <label>
+              <span>État poudre ABC</span>
+              <select name="powder">
+                <option>Conforme</option>
+                <option>Compactée</option>
+                <option>Non vérifiée</option>
+              </select>
+            </label>
+            <label>
+              <span>Pièces remplacées</span>
+              <select id="partsUsed" multiple>
+                <option>Flexible</option>
+                <option>Goupille</option>
+                <option>Scellé</option>
+                <option>Manomètre</option>
+                <option>Support mural</option>
+                <option>Étiquette QR</option>
+                <option>Recharge effectuée</option>
+              </select>
+            </label>
+            <label>
+              <span>Recommandation</span>
+              <select id="recommendation">
+                <option>Aucune</option>
+                <option>Recharge</option>
+                <option>Remplacement</option>
+                <option>Contrôle atelier</option>
+                <option>Réforme</option>
+                <option>Épreuve hydraulique</option>
+                <option>Révision quinquennale</option>
+              </select>
+            </label>
+            <label class="full">
+              <span>Observations techniques</span>
+              <textarea id="notes" rows="4" placeholder="Constat terrain, action menée, remarque client..."></textarea>
+            </label>
+            <label class="full">
+              <span>Photo justificative</span>
+              <input id="interventionPhoto" type="file" accept="image/*" />
+            </label>
+            <label>
+              <span>Représentant client</span>
+              <input id="clientRep" placeholder="Nom" />
+            </label>
+            <label>
+              <span>Fonction</span>
+              <input id="clientRole" placeholder="Responsable HSE" />
+            </label>
+            <div class="result-card">
+              <span>État final automatique</span>
+              <strong id="computedState">Conforme</strong>
+              <small id="photoRequirement">Photo optionnelle</small>
+            </div>
+            <button class="primary-button" type="submit">Enregistrer l’intervention</button>
+          </form>
+        </section>
+      </section>
+
+      <section class="view" id="sites">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Sites</h2>
+            <div class="heading-actions">
+              <span>Clients, zones et parc installé</span>
+              <button class="primary-button" id="newSiteButton">Nouveau site</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Site</th>
+                  <th>GPS</th>
+                  <th>Tournée</th>
+                  <th>Statut GPS</th>
+                  <th>Zones</th>
+                  <th>Équipements</th>
+                  <th>Échéance la plus proche</th>
+                </tr>
+              </thead>
+              <tbody id="siteTable"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="imports">
+        <section class="panel import-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Import Excel des équipements</h2>
+              <span>Création contrôlée des clients, sites, équipements et QR codes</span>
+            </div>
+            <button class="ghost-button" id="rollbackImportButton" type="button">Restauration via SCR Gestion</button>
+          </div>
+          <div class="import-warning">
+            <strong>Règle de protection des données</strong>
+            <p>Ne modifie pas les tournées ni les coordonnées du fichier sans me signaler précisément les changements effectués.</p>
+          </div>
+          <div class="import-config-grid">
+            <label class="full"><span>Fichier Excel</span><input id="importFileInput" type="file" accept=".xlsx,.xls" /></label>
+            <label><span>Client</span><input id="importClientInput" value="Moov Africa Togo" /></label>
+            <label><span>Code client</span><input id="importClientCodeInput" value="MOOV" maxlength="8" /></label>
+            <label><span>Contrat</span><input id="importContractInput" value="MAT/SCR/0116/2026" /></label>
+            <label><span>Lot</span><input id="importLotInput" value="Lot 3 – Région des Plateaux" /></label>
+            <label>
+              <span>Fréquence maintenance</span>
+              <select id="importFrequencyInput">
+                <option value="1">Mensuelle</option>
+                <option value="3">Trimestrielle</option>
+                <option value="6" selected>Semestrielle</option>
+                <option value="12">Annuelle</option>
+              </select>
+            </label>
+            <label><span>Type d’équipement</span><select id="importEquipmentInput"></select></label>
+            <label><span>Type / caractéristique</span><input id="importAgentInput" value="Poudre ABC" /></label>
+            <label><span>Capacité</span><input id="importCapacityInput" value="9 kg" /></label>
+            <label><span>Statut initial</span><input id="importStatusInput" value="À déployer" /></label>
+          </div>
+          <div class="import-actions">
+            <button class="ghost-button" id="loadMoovRoadBookButton" type="button">Charger le Road Book Moov</button>
+            <button class="primary-button" id="previewImportButton" type="button">Analyser et prévisualiser</button>
+            <button class="primary-button" id="commitImportButton" type="button" disabled>Valider l’import</button>
+          </div>
+          <div class="import-kpis" id="importKpis"></div>
+          <div id="importMessages" class="import-messages"></div>
+          <div class="table-wrap import-preview-wrap">
+            <table>
+              <thead><tr><th>Ligne</th><th>N°</th><th>Site</th><th>GPS</th><th>Tournée</th><th>Ordre</th><th>Code équipement</th><th>Statut</th><th>Observation</th></tr></thead>
+              <tbody id="importPreviewTable"><tr><td colspan="9">Chargez un fichier Excel pour démarrer.</td></tr></tbody>
+            </table>
+          </div>
+          <section class="import-report" id="importReport">
+            <h3>Rapport final d’import</h3>
+            <p>Aucun import exécuté pendant cette session.</p>
+          </section>
+        </section>
+      </section>
+
+      <section class="view" id="clients">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Clients</h2>
+            <div class="heading-actions">
+              <span>Portefeuille et conformité globale</span>
+              <button class="primary-button" id="newClientButton">Nouveau client</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Sites</th>
+                  <th>Équipements</th>
+                  <th>Conformes</th>
+                  <th>À traiter</th>
+                </tr>
+              </thead>
+              <tbody id="clientTable"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="documents">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Documents</h2>
+            <span>Rapports, exports et pièces justificatives</span>
+          </div>
+          <div class="doc-grid" id="documentList"></div>
+        </section>
+      </section>
+
+      <section class="view" id="validations">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Validations</h2>
+            <span>Contrôles à approuver avant rapport final</span>
+          </div>
+          <div class="validation-list" id="validationList"></div>
+        </section>
+      </section>
+
+      <section class="view" id="reports">
+        <section class="panel">
+          <div class="panel-heading">
+            <h2>Rapport administratif</h2>
+            <span>Base devis, BL et facturation</span>
+          </div>
+          <div class="report-actions">
+            <button class="primary-button" id="generateReport">Générer le récapitulatif</button>
+            <button class="ghost-button" id="exportCsv">Exporter CSV</button>
+          </div>
+          <pre id="reportOutput" class="report-output"></pre>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="assetDialog">
+      <form method="dialog" id="assetForm">
+        <div class="dialog-heading">
+          <h2>Nouvel équipement</h2>
+          <button class="icon-button" type="button" data-close-asset-dialog aria-label="Fermer">×</button>
+        </div>
+        <p class="form-hint">Vous pouvez créer une fiche même si certaines informations manquent. Client, site, emplacement, type, marque ou numéro de série pourront être complétés plus tard.</p>
+        <div class="form-grid">
+          <label>
+            <span>Équipement</span>
+            <select name="equipmentFamily" id="equipmentFamilyInput">
+              <option>Extincteur</option>
+              <option>RIA</option>
+              <option>Hydrant</option>
+              <option>Pompe incendie</option>
+              <option>Détection incendie</option>
+              <option>Porte coupe-feu</option>
+              <option>Colonne sèche / humide</option>
+              <option>Système d'extinction automatique</option>
+              <option>Autres</option>
+            </select>
+          </label>
+          <label id="equipmentOtherField" class="conditional-field">
+            <span>Préciser l'équipement</span>
+            <input name="equipmentFamilyOther" id="equipmentFamilyOtherInput" placeholder="Ex. Éclairage de sécurité, signalisation..." />
+          </label>
+          <label class="full">
+            <span>Photo avant</span>
+            <input id="assetPhotoBeforeInput" type="file" accept="image/*" />
+          </label>
+          <label>
+            <span>Client</span>
+            <select name="client" id="assetClientInput"></select>
+          </label>
+          <label>
+            <span>Site</span>
+            <select name="site" id="assetSiteInput"></select>
+          </label>
+          <div class="asset-zone-field">
+            <label for="assetZoneInput"><span>Zone / Secteur</span><input id="assetZoneInput" name="zone" maxlength="160" autocomplete="off" /></label>
+            <details id="assetZoneChoices"><summary>Choisir une zone existante</summary><div id="assetZoneOptions" class="asset-zone-options"></div></details>
+          </div>
+          <label><span>Emplacement précis</span><input name="location" /></label>
+          <label>
+            <span id="categoryLabel">Catégorie</span>
+            <select name="category" id="categoryInput">
+              <option>Extincteur portatif</option>
+              <option>Extincteur sur roues</option>
+            </select>
+          </label>
+          <label>
+            <span id="capacityLabel">Capacité</span>
+            <select name="capacity" id="capacityInput"></select>
+          </label>
+          <label><span>Type</span><input name="type" placeholder="ABC, CO₂, Eau + additif" /></label>
+          <label>
+            <span>Marque / fabricant</span>
+            <select name="brand" id="brandInput">
+              <option>Mobiak</option>
+              <option>ASENWARE</option>
+              <option>Anaf</option>
+              <option>Eurofeu</option>
+              <option>Desautel</option>
+              <option>Sicli</option>
+              <option>Standard</option>
+              <option>Autre</option>
+            </select>
+          </label>
+          <label id="brandOtherField" class="conditional-field">
+            <span>Préciser la marque</span>
+            <input name="brandOther" id="brandOtherInput" placeholder="Nom de la marque" />
+          </label>
+          <label><span>N° série</span><input name="serial" /></label>
+          <label><span>Date fabrication</span><input name="manufacturedAt" type="date" /></label>
+          <label><span>Date mise en service</span><input name="commissionedAt" type="date" /></label>
+          <label>
+            <span>Dernière maintenance</span>
+            <input name="lastMaintenance" id="assetLastMaintenanceInput" type="date" />
+          </label>
+          <label>
+            <span>Propriétaire</span>
+            <select name="owner">
+              <option>SCR-TOGO</option>
+              <option>Client</option>
+            </select>
+          </label>
+          <label>
+            <span>Fréquence de maintenance</span>
+            <select id="frequencyPresetInput">
+              <option value="1">Mensuelle</option>
+              <option value="3">Trimestrielle</option>
+              <option value="6" selected>Semestrielle</option>
+              <option value="12">Annuelle</option>
+              <option value="custom">Personnalisée</option>
+            </select>
+            <input name="frequencyMonths" id="frequencyMonthsInput" type="hidden" value="6" />
+          </label>
+          <label id="customFrequencyField" class="conditional-field hidden">
+            <span>Nombre de mois</span>
+            <input id="customFrequencyMonthsInput" type="number" min="1" step="1" value="6" />
+          </label>
+          <label>
+            <span>Prochaine maintenance</span>
+            <input id="assetNextMaintenancePreview" type="date" readonly />
+          </label>
+          <label class="full">
+            <span>Photo après</span>
+            <input id="assetPhotoAfterInput" type="file" accept="image/*" />
+          </label>
+          <section class="full equipment-specific-panel" id="equipmentSpecificPanel">
+            <div class="panel-heading compact-heading">
+              <div>
+                <h3>Champs spécifiques</h3>
+                <span id="equipmentSpecificHint">Sélectionnez un type d’équipement pour adapter le formulaire.</span>
+              </div>
+            </div>
+            <div class="equipment-specific-grid" id="equipmentSpecificFields"></div>
+          </section>
+        </div>
+        <div id="assetFormMessage" class="form-message" aria-live="polite"></div>
+        <menu>
+          <button class="ghost-button" type="button" data-close-asset-dialog>Annuler</button>
+          <button class="primary-button" id="saveAsset" type="submit" value="default">Créer</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="bulkAssetDialog">
+      <form method="dialog" id="bulkAssetForm">
+        <div class="dialog-heading">
+          <h2>Création en masse d’équipements</h2>
+          <button class="icon-button" type="button" data-close-bulk-asset-dialog aria-label="Fermer">×</button>
+        </div>
+        <p class="form-hint">Générez plusieurs fiches équipements individuelles avec QR permanent. Les localisations précises pourront être complétées plus tard pendant l’intervention.</p>
+        <div class="form-grid">
+          <label>
+            <span>Modèle</span>
+            <select id="bulkPresetInput">
+              <option value="sivop">Demande SIVOP - 135 extincteurs</option>
+              <option value="custom">Lot personnalisé</option>
+            </select>
+          </label>
+          <label>
+            <span>Client</span>
+            <input name="clientName" id="bulkClientInput" value="SIVOP" placeholder="Nom du client" />
+          </label>
+          <label>
+            <span>Site</span>
+            <input name="siteAddress" id="bulkSiteInput" value="Usine cosmétique" placeholder="Site ou adresse" />
+          </label>
+          <label>
+            <span>Zone provisoire</span>
+            <input name="zone" placeholder="Ex. À localiser pendant l’intervention" />
+          </label>
+          <label>
+            <span>Marque</span>
+            <input name="brand" placeholder="À compléter" />
+          </label>
+          <label>
+            <span>Statut initial</span>
+            <select name="status">
+              <option>Conforme</option>
+              <option>À corriger</option>
+              <option>Maintenance requise</option>
+              <option>Recharge requise</option>
+              <option>Hors service</option>
+              <option>À remplacer</option>
+            </select>
+          </label>
+          <label>
+            <span>Fréquence maintenance</span>
+            <select name="frequencyMonths">
+              <option value="6" selected>Semestrielle</option>
+              <option value="12">Annuelle</option>
+              <option value="3">Trimestrielle</option>
+              <option value="1">Mensuelle</option>
+            </select>
+          </label>
+          <section class="full equipment-specific-panel" id="bulkCustomFields">
+            <div class="equipment-specific-grid">
+              <label><span>Type</span><input name="customType" value="Extincteur CO₂" /></label>
+              <label><span>Agent</span><input name="customAgent" value="CO₂" /></label>
+              <label><span>Capacité</span><input name="customCapacity" value="5 kg" /></label>
+              <label><span>Quantité</span><input name="customQuantity" type="number" min="1" max="500" value="1" /></label>
+              <label class="full"><span>Préfixe code</span><input name="customPrefix" value="EXT-SIVOP-CO2-5KG" /></label>
+            </div>
+          </section>
+          <section class="full bulk-preview-panel">
+            <strong>Lots à créer</strong>
+            <div id="bulkAssetPreview"></div>
+          </section>
+        </div>
+        <div id="bulkAssetMessage" class="form-message" aria-live="polite"></div>
+        <menu>
+          <button class="ghost-button" type="button" data-close-bulk-asset-dialog>Annuler</button>
+          <button class="primary-button" id="saveBulkAssets" type="submit" value="default">Créer les équipements</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="qrLabelsDialog">
+      <form method="dialog" id="qrLabelsForm">
+        <div class="dialog-heading">
+          <h2>Imprimer les QR codes</h2>
+          <button class="icon-button" type="button" data-close-qr-labels-dialog aria-label="Fermer">×</button>
+        </div>
+        <div class="form-grid">
+          <label>
+            <span>Sélection</span>
+            <select id="qrLabelsMode">
+	              <option value="moov-test">Page test Moov - 10 équipements</option>
+	              <option value="selected">Équipement sélectionné</option>
+	              <option value="codes">Plusieurs équipements par code</option>
+	              <option value="client">Tous les équipements d’un client</option>
+	              <option value="zone">Un ou plusieurs secteurs / zones</option>
+	              <option value="site">Un ou plusieurs sites</option>
+	              <option value="tour">Tous les équipements d’une tournée</option>
+	            </select>
+	          </label>
+          <label id="qrLabelsClientField">
+            <span>Client</span>
+            <select id="qrLabelsClient"></select>
+          </label>
+          <label id="qrLabelsFamilyField">
+            <span>Famille d’équipements</span>
+            <select id="qrLabelsFamily">
+              <option value="">Tous les équipements</option>
+              <option value="Extincteur">Extincteurs seulement</option>
+              <option value="RIA">RIA seulement</option>
+              <option value="Hydrant">Hydrants seulement</option>
+              <option value="Détection incendie">Détection incendie seulement</option>
+            </select>
+          </label>
+	          <fieldset id="qrLabelsSiteField" class="qr-label-field full">
+	            <legend>Sites</legend>
+	            <div id="qrLabelsSite" class="qr-label-choices"></div>
+	          </fieldset>
+	          <fieldset id="qrLabelsZoneField" class="qr-label-field full">
+	            <legend>Secteurs / zones</legend>
+	            <div id="qrLabelsZone" class="qr-label-choices"></div>
+	          </fieldset>
+	          <label id="qrLabelsTourField">
+	            <span>Tournée</span>
+	            <select id="qrLabelsTour"></select>
+	          </label>
+          <label class="full" id="qrLabelsCodesField">
+            <span>Codes équipements</span>
+            <textarea id="qrLabelsCodes" rows="4" placeholder="EXT-MOOV-ADET-001, EXT-MOOV-ADET-002"></textarea>
+          </label>
+        </div>
+        <p class="form-message" id="qrLabelsMessage">Format OL125 : 10 étiquettes par page, 2 colonnes × 5 lignes.</p>
+        <label><input type="checkbox" id="qrLabelsShowCapacity"> Afficher la capacité sur les étiquettes</label>
+        <menu>
+          <button class="ghost-button" type="button" data-close-qr-labels-dialog>Annuler</button>
+          <button class="primary-button" type="submit">Générer le PDF</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="clientDialog">
+      <form method="dialog" id="clientForm">
+        <div class="dialog-heading">
+          <h2>Nouveau client</h2>
+          <button class="icon-button" value="cancel" aria-label="Fermer">×</button>
+        </div>
+        <div class="form-grid">
+          <label><span>Nom client</span><input name="name" required /></label>
+          <label><span>Contact principal</span><input name="contact" placeholder="Responsable HSE" /></label>
+          <label><span>Téléphone</span><input name="phone" /></label>
+          <label><span>Email</span><input name="email" type="email" /></label>
+          <label class="full"><span>Adresse</span><input name="address" /></label>
+          <label>
+            <span>Statut</span>
+            <select name="status">
+              <option>Actif</option>
+              <option>Prospect</option>
+              <option>Suspendu</option>
+            </select>
+          </label>
+        </div>
+        <menu>
+          <button class="ghost-button" value="cancel">Annuler</button>
+          <button class="primary-button" value="default">Créer le client</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <dialog id="siteDialog">
+      <form method="dialog" id="siteForm">
+        <div class="dialog-heading">
+          <h2>Nouveau site</h2>
+          <button class="icon-button" value="cancel" aria-label="Fermer">×</button>
+        </div>
+        <div class="form-grid">
+          <label>
+            <span>Client</span>
+            <select name="client" id="siteClientInput"></select>
+          </label>
+          <label><span>Nom du site</span><input name="site" required /></label>
+          <label><span>Ville</span><input name="city" placeholder="Lomé" /></label>
+          <label><span>Responsable site</span><input name="manager" /></label>
+          <label class="full"><span>Adresse du site</span><input name="address" /></label>
+          <label class="full"><span>Zones</span><input name="zones" placeholder="Atelier, magasin, bureaux..." /></label>
+        </div>
+        <menu>
+          <button class="ghost-button" value="cancel">Annuler</button>
+          <button class="primary-button" value="default">Créer le site</button>
+        </menu>
+      </form>
+    </dialog>
+
+    <script src="photo-inputs.js?v=20260929-camera"></script>
+    <script src="app.js?v=20261020-qr-multisite"></script>
+  </body>
+</html>

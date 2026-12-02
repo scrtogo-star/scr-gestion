@@ -1,0 +1,12 @@
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const source = fs.readFileSync('public/portail-client/app.js', 'utf8');
+const context = vm.createContext({escapeHtml: value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'), reportPeriod: () => 'Août / septembre 2026'});
+const start = source.indexOf('function reportRow('), end = source.indexOf('\nfunction ', start+1);
+vm.runInContext(source.slice(start,end), context);
+const html = context.reportRow({id:'bb-test', reportNumber:'RAP-TEST',siteAddress:'Site test'});
+for (const variant of ['client-complete','anomalies','register']) assert(html.includes('variant='+variant));
+assert(!html.includes('variant=internal'));
+assert.equal((html.match(/download=1/g)||[]).length,3);
+assert(context.reportRow({id:'a/b',reportNumber:'"<script>'}).includes('a%2Fb'));
+console.log('PASS: three client downloads, escaped identifiers, no internal variant');
+if (process.argv[2]) fs.writeFileSync(process.argv[2], html);

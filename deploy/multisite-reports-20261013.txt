@@ -1,0 +1,10 @@
+Release: /opt/scr-app/releases/20261013-multisite
+Host: 178.104.43.62 / app.scrtogo.com
+Backup: scr-live-20261013T202030Z (verified archive; full_data_check=false).
+Image: sha256:01807bb8a33375a8b1580f87b720dec4e685684f668b2df9149b30ebd20f9051
+Rollback: scr-app-rollback:multisite-20261013
+Scope: server.js, public/app.js, public/index.html only.
+Tests: test-report-consolidation.cjs and test-report-multisite-ui.cjs passed.
+Only app container recreated. No volume removal or database reset.
+HTTPS root returned successfully with 20261013-multisite-reports marker.
+Startup logs normal. No customer report created or published as part of deployment.

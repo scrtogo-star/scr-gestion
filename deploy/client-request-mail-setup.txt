@@ -1,0 +1,23 @@
+Client request email notifications - Microsoft 365
+
+Recipient is fixed to administration@scrtogo.com.
+Local implementation only; not activated or deployed by this change.
+
+Administrator configuration required:
+- Register a dedicated application in the Microsoft 365 tenant (GoDaddy-managed
+  tenants may require assistance from the Microsoft/GoDaddy administrator).
+- Authorize Graph Mail.Send application permission, restricted by Exchange
+  application access policy / application RBAC to the chosen sender mailbox.
+- Never grant access to all mailboxes unnecessarily. No mail reading permission.
+- Set SCR_MAIL_TENANT_ID, SCR_MAIL_CLIENT_ID, SCR_MAIL_CLIENT_SECRET and
+  SCR_MAIL_SENDER in the protected production environment, never in source control.
+- Recreate only the application service after the normal verified-backup procedure.
+- Submit an explicitly authorized test request; verify actual inbox reception and
+  message trace. Graph 202 means accepted, not delivered.
+
+No SMTP password or secret should be pasted into chat.
+Notifications are sent on new requests, not retroactively for historical requests.
+Failure/unknown delivery is visible in the internal inbox. No automatic retry after
+an uncertain send, to avoid duplicate emails. A process interruption during send
+leaves 'sending' and must be checked in Microsoft message trace.
+The application stores the request regardless of mail configuration/delivery.
