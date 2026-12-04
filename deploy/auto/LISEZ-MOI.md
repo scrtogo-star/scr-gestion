@@ -21,5 +21,5 @@ docker compose -f /opt/scr-app/docker-compose.prod.yml up -d --no-deps --no-buil
 Sauvegardes de base : `/app/data/pre-<TAG>.sqlite` dans le conteneur.
 
 ## Installation (une seule fois)
-Double-cliquer sur `INSTALLER-publication-automatique.command` (Mac de Josias, clé du serveur).
+Sur le serveur, en administrateur : `sudo sh install-autodeploy.sh cle`, ajouter la clé affichée dans GitHub (Deploy keys, lecture seule), puis `sudo sh install-autodeploy.sh installer <commit déjà en ligne>`. La tâche planifiée est `/etc/cron.d/scr-autodeploy` (root), comme les sauvegardes.
 Une modification de `scr-autodeploy.sh` ne s'applique qu'après réinstallation (`install-autodeploy.sh installer`).
