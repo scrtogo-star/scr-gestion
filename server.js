@@ -2692,6 +2692,57 @@ function requestOriginAllowed(req) {
   }
 }
 
+// Un bon d'exécution issu d'un devis peut être une simple fourniture ou recharge,
+// sans rapport d'intervention : il se clôture alors quand la facture du devis est payée.
+function quoteIdFromPlanning(planning) {
+  const source = String(planning?.sourceReportId || "").trim();
+  return source.startsWith("quote:") ? source.slice("quote:".length) : "";
+}
+
+function quoteHasPaidInvoice(quoteId) {
+  if (!quoteId) return false;
+  return Boolean(sqliteGet(`SELECT id FROM invoices WHERE quoteId = ${sqlValue(quoteId)} AND status = 'Payee' LIMIT 1;`));
+}
+
+function planningCanBeCompleted(planningId, planning = null) {
+  return planningHasLinkedReport(planningId, planning) || quoteHasPaidInvoice(quoteIdFromPlanning(planning));
+}
+
+function appendPlanningNote(notes, line) {
+  const current = String(notes || "").trim();
+  return current.includes(line) ? current : [current, line].filter(Boolean).join("\n");
+}
+
+// Clôture les bons ouverts d'un devis dont la facture est payée (appelé au paiement
+// et au démarrage pour rattraper l'historique). Sans effet sur les bons déjà clos.
+function closePlanningForPaidQuotes(quoteIds = null, user = null) {
+  const filter = quoteIds ? `AND i.quoteId IN (${sqlIn(quoteIds)})` : "";
+  const rows = sqliteAll(`
+    SELECT p.*, i.invoiceNumber
+    FROM planning_items p
+    JOIN invoices i ON p.sourceReportId = 'quote:' || i.quoteId
+    WHERE i.status = 'Payee' AND COALESCE(i.quoteId, '') <> ''
+      AND p.status NOT IN ('realise', 'annule') ${filter};
+  `);
+  const now = new Date().toISOString();
+  const done = new Set();
+  rows.forEach((row) => {
+    if (done.has(row.id)) return;
+    done.add(row.id);
+    const item = normalizePlanningItem(row);
+    delete item.invoiceNumber;
+    insertPlanningItem({
+      ...item,
+      status: "realise",
+      notes: appendPlanningNote(item.notes, `Cloture automatique : facture ${row.invoiceNumber} payee.`),
+      updatedAt: now
+    });
+    addDossierEvent("planning", item.id, user || { id: "system", name: "Systeme SCR" }, "Intervention cloturee", `${item.title} : facture ${row.invoiceNumber} payee`);
+    closeWorkflowTasksForSource("planning", item.id, "planning_intervention_due");
+  });
+  return done.size;
+}
+
 function planningHasLinkedReport(planningId, planning = null) {
   const id = String(planningId || "").trim();
   if (!id) return false;
@@ -5223,7 +5274,8 @@ async function handleApi(req, res) {
             ORDER BY plannedDate ASC, priority DESC;
           `).map(normalizePlanningItem)
         : sqliteAll("SELECT * FROM planning_items ORDER BY plannedDate ASC, priority DESC;").map(normalizePlanningItem);
-      send(res, 200, { items });
+      const paidQuotes = new Set(sqliteAll("SELECT DISTINCT quoteId FROM invoices WHERE status = 'Payee' AND COALESCE(quoteId, '') <> '';").map((row) => row.quoteId));
+      send(res, 200, { items: items.map((item) => ({ ...item, quotePaid: paidQuotes.has(quoteIdFromPlanning(item)) })) });
       return;
     }
 
@@ -5249,10 +5301,16 @@ async function handleApi(req, res) {
         send(res, 404, { error: "Echeance introuvable" });
         return;
       }
-      const item = buildPlanningItem(await readBody(req), normalizePlanningItem(existing), user);
-      if (item.status === "realise" && !planningHasLinkedReport(item.id, existing)) {
-        send(res, 400, { error: "Rapport terrain obligatoire avant de marquer cette intervention comme realisee" });
-        return;
+      const body = await readBody(req);
+      const item = buildPlanningItem(body, normalizePlanningItem(existing), user);
+      const withoutReportReason = String(body.completedWithoutReportReason || "").trim().slice(0, 300);
+      if (item.status === "realise" && existing.status !== "realise" && !planningCanBeCompleted(item.id, existing)) {
+        if (!withoutReportReason || !canManageDirectionScope(user)) {
+          send(res, 400, { error: "Rapport terrain (ou facture payee du devis) obligatoire avant de marquer cette intervention comme realisee. La Direction peut cloturer sans rapport en indiquant un motif." });
+          return;
+        }
+        item.notes = appendPlanningNote(item.notes, `Cloture sans rapport par ${user.name || "Direction"} : ${withoutReportReason}`);
+        addDossierEvent("planning", item.id, user, "Intervention cloturee sans rapport", withoutReportReason);
       }
       insertPlanningItem(item);
       send(res, 200, { item });
@@ -12106,6 +12164,9 @@ function runWorkshopWorkflowRules(item) {
 }
 
 function runInvoiceWorkflowRules(invoice) {
+  if (invoice.status === "Payee" && invoice.quoteId) {
+    try { closePlanningForPaidQuotes([invoice.quoteId]); } catch (error) { console.error("planning_close_failed", error.message); }
+  }
   if (invoice.status === "En retard") {
     upsertWorkflowTask({
       sourceType: "invoice",
@@ -12665,6 +12726,12 @@ function sendFile(res, content, contentType) {
 }
 
 ensureDb();
+try {
+  const closed = closePlanningForPaidQuotes();
+  if (closed) console.log(`Bons d'execution clotures (factures payees) : ${closed}`);
+} catch (error) {
+  console.error("planning_close_startup_failed", error.message);
+}
 
 http.createServer((req, res) => {
   applySecurityHeaders(req, res);
