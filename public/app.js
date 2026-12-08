@@ -6532,7 +6532,9 @@ function renderPlanning() {
           <tbody>${planningRows.map((item) => {
             const relatedReport = state.reports.find((report) => report.sourcePlanningId === item.id);
             const hasLinkedReport = Boolean(relatedReport || (item.sourceReportId && !String(item.sourceReportId).startsWith("quote:")));
-            const canComplete = !["realise", "annule"].includes(item.status) && hasLinkedReport;
+            const fromQuote = String(item.sourceReportId || "").startsWith("quote:");
+            const canComplete = !["realise", "annule"].includes(item.status) && (hasLinkedReport || item.quotePaid);
+            const canCloseWithoutReport = !canComplete && fromQuote && roleCanManageDirectionScope();
             const isOpen = !["realise", "annule"].includes(item.status);
             return `
             <tr>
@@ -6540,8 +6542,10 @@ function renderPlanning() {
               <td>${escapeHtml(planningTypeLabel(item.type))}<div class="muted">${escapeHtml(item.title)}</div></td>
               <td>${escapeHtml(item.clientName || "-")}<div class="muted">${escapeHtml(item.siteAddress || "")}</div></td>
               <td><span class="eaie-risk ${escapeHtml(priorityTone(item.priority))}">${escapeHtml(priorityLabel(item.priority))}</span></td>
-              <td>${escapeHtml(planningStatusLabel(item.status))}${isOpen && !hasLinkedReport ? `<div class="muted">Rapport obligatoire</div>` : ""}</td>
-              <td><div class="row-actions"><button class="secondary" data-start-planning-report="${escapeHtml(item.id)}">${hasLinkedReport ? "Voir / refaire rapport" : "Créer rapport"}</button><button class="secondary" data-edit-planning="${escapeHtml(item.id)}">Modifier</button>${isOpen ? `<button ${canComplete ? `data-complete-planning="${escapeHtml(item.id)}"` : `class="secondary" disabled title="Un rapport terrain doit être créé avant clôture"`}>${canComplete ? "Clôturer" : "Rapport requis"}</button>` : ""}</div></td>
+              <td>${escapeHtml(planningStatusLabel(item.status))}${isOpen && !hasLinkedReport ? `<div class="muted">${item.quotePaid ? "Facture payée — à clôturer" : fromQuote ? "Rapport ou facture payée requis" : "Rapport obligatoire"}</div>` : ""}</td>
+              <td><div class="row-actions"><button class="secondary" data-start-planning-report="${escapeHtml(item.id)}">${hasLinkedReport ? "Voir / refaire rapport" : "Créer rapport"}</button><button class="secondary" data-edit-planning="${escapeHtml(item.id)}">Modifier</button>${isOpen ? (canCloseWithoutReport
+                ? `<button class="secondary" data-close-planning-no-report="${escapeHtml(item.id)}" title="Fourniture, recharge ou travail sans rapport d'intervention">Clôturer sans rapport</button>`
+                : `<button ${canComplete ? `data-complete-planning="${escapeHtml(item.id)}"` : `class="secondary" disabled title="Un rapport terrain doit être créé avant clôture"`}>${canComplete ? "Clôturer" : "Rapport requis"}</button>`) : ""}</div></td>
             </tr>
           `; }).join("") || `<tr><td colspan="6">Aucune echeance planifiee.</td></tr>`}</tbody>
         </table>
@@ -6574,6 +6578,9 @@ function renderPlanning() {
   });
   document.querySelectorAll("[data-complete-planning]").forEach((button) => {
     button.addEventListener("click", () => completePlanningItem(button.dataset.completePlanning));
+  });
+  document.querySelectorAll("[data-close-planning-no-report]").forEach((button) => {
+    button.addEventListener("click", () => closePlanningWithoutReport(button.dataset.closePlanningNoReport));
   });
 }
 
@@ -7975,6 +7982,20 @@ async function savePlanningItem(event) {
   } catch (error) {
     message.className = "error";
     message.textContent = error.message;
+  }
+}
+
+async function closePlanningWithoutReport(id) {
+  const item = state.planningItems.find((entry) => entry.id === id);
+  if (!item) return;
+  const reason = window.prompt("Motif de clôture sans rapport (ex. : fourniture livrée le 12/11, bon de livraison n°...) :", "Fourniture livrée");
+  if (!reason || !reason.trim()) return;
+  try {
+    await api(`/api/planning/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ ...item, status: "realise", completedWithoutReportReason: reason.trim() }) });
+    state.planningItems = (await api("/api/planning")).items;
+    renderPlanning();
+  } catch (error) {
+    alert(error.message || "Impossible de clôturer cette intervention.");
   }
 }
 
