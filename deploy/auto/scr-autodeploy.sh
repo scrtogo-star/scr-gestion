@@ -38,6 +38,10 @@ fail() { log "ECHEC : $* (version $NEW non publiee, production inchangee)"; echo
 log "=== Publication $CUR -> $NEW : $(git log -1 --format=%s "$NEW")"
 git checkout -q --force --detach "$NEW" || fail "checkout"
 
+# Espace disque : la sauvegarde de la base (~1,2 Go) et la nouvelle image en ont besoin.
+FREE_KB=$(df -Pk / | awk 'NR==2 {print $4}')
+[ "$FREE_KB" -ge 3000000 ] || fail "moins de 3 Go libres sur le disque ($((FREE_KB / 1024)) Mo)"
+
 TAG=auto-$(date +%Y%m%d-%H%M%S)
 CURIMG=$(docker inspect scr-app --format '{{.Image}}') || fail "conteneur scr-app introuvable"
 
@@ -86,4 +90,14 @@ fi
 cp server.js "$APP/server.js" && cp -R public/. "$APP/public/" && cp -R scripts/. "$APP/scripts/"
 echo "$NEW" > "$STATE/deployed"
 rm -f "$STATE/failed"
+
+# Ménage : garder les 2 dernières copies de base avant publication et les
+# 3 derniers points de retour arrière automatiques ; vider le cache de construction.
+docker exec scr-app sh -c 'ls -1t /app/data/pre-auto-*.sqlite 2>/dev/null | tail -n +3 | xargs -r rm -f' >>"$LOG" 2>&1 || true
+docker images scr-app-rollback --format '{{.Tag}}' | grep '^auto-' | sort -r | tail -n +4 | while read -r old; do
+  docker rmi "scr-app-rollback:$old" >>"$LOG" 2>&1 || true
+done
+docker image prune -f >>"$LOG" 2>&1 || true
+docker builder prune -f >>"$LOG" 2>&1 || true
+log "Menage : $(df -Ph / | awk 'NR==2 {print $4}') libres"
 log "OK : version $NEW en ligne (retour arriere possible : scr-app-rollback:$TAG)"
