@@ -4643,6 +4643,30 @@ async function handlePasswordChange(req, res, user) {
   send(res, 200, { ok: true, user: { ...user, passwordChangeRequired: false } }, { "Set-Cookie": sessionCookie(req, token, SESSION_TTL_MS / 1000) });
 }
 
+const HEALTH_MIN_FREE_GB = 2;
+
+function healthReport() {
+  const checks = { database: false, diskFreeGB: null, version: null };
+  try {
+    checks.database = Number(sqliteGet("SELECT 1 AS ok;")?.ok) === 1;
+  } catch {
+    checks.database = false;
+  }
+  try {
+    const stats = fs.statfsSync(DATA_DIR);
+    checks.diskFreeGB = Math.round((stats.bavail * stats.bsize) / 1e8) / 10;
+  } catch {
+    checks.diskFreeGB = null;
+  }
+  try {
+    checks.version = JSON.parse(fs.readFileSync(path.join(ROOT, "public", "version.json"), "utf8")).commit || null;
+  } catch {
+    checks.version = null;
+  }
+  const ok = checks.database && (checks.diskFreeGB === null || checks.diskFreeGB >= HEALTH_MIN_FREE_GB);
+  return { ok, checks, response: [ok ? 200 : 503, { ok, ...checks, time: new Date().toISOString() }] };
+}
+
 async function handleApi(req, res) {
   try {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
@@ -4656,6 +4680,13 @@ async function handleApi(req, res) {
     if (!requestOriginAllowed(req)) {
       recordSecurityEvent(req, "origin_blocked", { success: false, detail: req.headers.origin || "" });
       send(res, 403, { error: "Origine de requête non autorisée" });
+      return;
+    }
+
+    // Contrôle de santé public pour la surveillance externe (UptimeRobot, etc.).
+    // Ne révèle aucune donnée : base lisible, espace disque, version publiée.
+    if (pathname === "/api/health" && req.method === "GET") {
+      send(res, ...healthReport().response);
       return;
     }
 
