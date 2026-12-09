@@ -693,11 +693,11 @@ function safeNextPath() {
 }
 
 function roleCanSeeCommercial() {
-  return ["sales", "manager", "admin", "super_admin"].includes(userBaseRole(state.user?.role));
+  return ["sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(state.user?.role));
 }
 
 function roleCanSeeAccounting() {
-  return ["accountant", "manager", "admin", "super_admin"].includes(userBaseRole(state.user?.role));
+  return ["accountant", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(state.user?.role));
 }
 
 function roleCanSeeFinancialData() {
@@ -3941,7 +3941,7 @@ function renderActionCenter() {
   const home = buildHomeDashboardData();
   document.querySelector("#view").innerHTML = `
     <section class="home-shell">
-      ${["sales", "manager", "admin", "super_admin"].includes(userBaseRole(state.user?.role)) ? `<section class="panel home-panel" id="clientRequestInbox" aria-live="polite">Chargement des demandes clients…</section>` : ""}
+      ${["sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(state.user?.role)) ? `<section class="panel home-panel" id="clientRequestInbox" aria-live="polite">Chargement des demandes clients…</section>` : ""}
       <section class="home-kpi-grid">
         ${home.cards.map(homeKpiCard).join("")}
       </section>
@@ -10993,7 +10993,7 @@ function renderCommercialLegacy() {
       ${quoteBuilderHtml()}
       <div class="table-wrap">
         <table>
-          <thead><tr><th>No</th><th>Date</th><th>Client</th><th>Objet</th><th>Statut</th><th>Total TTC</th><th></th></tr></thead>
+          <thead><tr><th>No</th><th>Date</th><th>Client</th><th>Objet</th><th>Statut</th><th>Total TTC</th><th>Facture / paiement</th><th></th></tr></thead>
           <tbody>
             ${visibleQuotes.map((quote) => `
               <tr>
@@ -11003,6 +11003,7 @@ function renderCommercialLegacy() {
                 <td>${escapeHtml(quote.subject)}</td>
                 <td>${escapeHtml(quoteStatusLabel(quote.status))}</td>
                 <td>${quoteAmountLabel(quote)}</td>
+                <td>${quotePaymentHtml(quote)}</td>
                 <td>
                   <div class="row-actions">
                     <button class="secondary" data-edit-quote="${escapeHtml(quote.id)}">Modifier</button>
@@ -11236,6 +11237,8 @@ function quoteBuilderHtml() {
             <button type="submit" data-quote-status="Brouillon">Enregistrer le brouillon</button>
             <button type="submit" class="secondary" data-quote-status="En attente validation DG">Soumettre à validation</button>
             ${canValidateQuote ? `<button type="submit" class="secondary" data-quote-status="Valide">Valider</button><button type="submit" class="secondary" data-quote-status="Envoye au client">Envoyer au client</button><button type="submit" class="secondary" data-quote-status="Accepte">Accepté</button><button type="submit" class="secondary" data-quote-status="Refuse">Refusé</button>` : ""}
+            ${!canValidateQuote && currentStatus === "Valide" ? `<button type="submit" class="secondary" data-quote-status="Envoye au client">Envoyer au client</button>` : ""}
+            ${!canValidateQuote && ["Valide", "Envoye au client"].includes(currentStatus) ? `<button type="submit" class="secondary" data-quote-status="Accepte">Accepté par le client</button><button type="submit" class="secondary" data-quote-status="Refuse">Refusé par le client</button>` : ""}
           </div>
           ${quote ? financialHistoryHtml("Historique du devis", quote.history) : ""}
         </aside>
@@ -11272,6 +11275,18 @@ function quoteRecipientHtml(selectedName) {
     <input name="client" id="quoteClient" list="quoteRecipients" required value="${escapeHtml(selectedName)}" placeholder="Choisir ou saisir un nom" autocomplete="off">
     <datalist id="quoteRecipients">${[...recipients.values()].map(item => `<option value="${escapeHtml(item.name)}">${escapeHtml(item.label)}</option>`).join('')}</datalist>
   </label>`;
+}
+
+function quotePaymentHtml(quote) {
+  const invoices = quote.invoiceSummary || [];
+  if (!invoices.length) return quote.status === "Accepte" ? `<span class="muted">À facturer</span>` : `<span class="muted">—</span>`;
+  const today = new Date().toISOString().slice(0, 10);
+  return invoices.map((invoice) => {
+    const paid = invoice.status === "Payee" || invoice.balance <= 0;
+    const late = !paid && invoice.dueDate && invoice.dueDate < today;
+    const label = paid ? "Payée" : late ? `En retard · reste ${formatMoney(invoice.balance)}` : `${invoice.status} · reste ${formatMoney(invoice.balance)}`;
+    return `<div><strong>${escapeHtml(invoice.invoiceNumber)}</strong> <span class="badge ${paid ? "" : late ? "inactive" : ""}">${escapeHtml(label)}</span></div>`;
+  }).join("");
 }
 
 function quoteAmountLabel(quote) {

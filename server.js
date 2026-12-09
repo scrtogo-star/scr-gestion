@@ -72,6 +72,7 @@ const roles = {
   sales: "Commercial",
   accountant: "Comptable",
   manager: "Direction",
+  assistant: "Secretariat",
   client_admin: "Client - Administrateur",
   client_qhse: "Client - Responsable QHSE",
   client_site_manager: "Client - Responsable de site",
@@ -86,6 +87,7 @@ const baseRoleLabels = {
   sales: "Profil Commercial",
   accountant: "Profil Comptabilité",
   manager: "Profil Direction / Admin",
+  assistant: "Profil Secretariat (devis, factures, planning, sans validation)",
   client_admin: "Profil Portail Client - Administrateur",
   client_qhse: "Profil Portail Client - QHSE",
   client_site_manager: "Profil Portail Client - Responsable de site",
@@ -3763,11 +3765,11 @@ function canManageDirectionScope(user) {
 }
 
 function canSeeCommercial(user) {
-  return ["sales", "manager", "admin", "super_admin"].includes(userBaseRole(user));
+  return ["sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
 }
 
 function canSeeAccounting(user) {
-  return ["accountant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
+  return ["accountant", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
 }
 
 function canAdminUsers(user) {
@@ -3779,15 +3781,15 @@ function userRequiresMfa(user) {
 }
 
 function canUseFieldOperations(user) {
-  return ["technician", "sales", "manager", "admin", "super_admin"].includes(userBaseRole(user));
+  return ["technician", "sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
 }
 
 function canUseWorkshop(user) {
-  return ["technician", "sales", "manager", "admin", "super_admin"].includes(userBaseRole(user));
+  return ["technician", "sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
 }
 
 function canUseStock(user) {
-  return ["technician", "sales", "accountant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
+  return ["technician", "sales", "accountant", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
 }
 
 function canAssignRole(actor, roleId) {
@@ -6747,11 +6749,11 @@ async function handleApi(req, res) {
           ORDER BY ${options.order}
           LIMIT ${limit} OFFSET ${offset};
         `).map(normalizeQuote);
-        send(res, 200, { quotes: canManageDirectionScope(user) ? quotes : quotes.map(hideQuoteCosts), clients: sqliteAll("SELECT DISTINCT client FROM quotes ORDER BY client COLLATE NOCASE;").map(row => row.client), pagination: paginationMeta(total, page, limit) });
+        send(res, 200, { quotes: withQuotePayments(canManageDirectionScope(user) ? quotes : quotes.map(hideQuoteCosts)), clients: sqliteAll("SELECT DISTINCT client FROM quotes ORDER BY client COLLATE NOCASE;").map(row => row.client), pagination: paginationMeta(total, page, limit) });
         return;
       }
       const quotes = sqliteAll("SELECT * FROM quotes ORDER BY updatedAt DESC;").map(normalizeQuote);
-      send(res, 200, { quotes: canManageDirectionScope(user) ? quotes : quotes.map(hideQuoteCosts) });
+      send(res, 200, { quotes: withQuotePayments(canManageDirectionScope(user) ? quotes : quotes.map(hideQuoteCosts)) });
       return;
     }
 
@@ -11189,12 +11191,36 @@ function normalizeQuoteStatus(value) {
   return quoteStatuses.includes(cleaned) ? cleaned : "Brouillon";
 }
 
+// Résumé de facturation par devis (lecture seule) : permet à la commerciale de
+// savoir si son client a payé sans accéder au module comptable.
+function withQuotePayments(quotes) {
+  const ids = quotes.map((quote) => quote.id).filter(Boolean);
+  if (!ids.length) return quotes;
+  const rows = sqliteAll(`
+    SELECT quoteId, invoiceNumber, status, total, balance, dueDate
+    FROM invoices
+    WHERE quoteId IN (${ids.map(sqlValue).join(", ")}) AND status <> 'Annulee'
+    ORDER BY issueDate DESC;
+  `);
+  const byQuote = new Map();
+  rows.forEach((row) => {
+    if (!byQuote.has(row.quoteId)) byQuote.set(row.quoteId, []);
+    byQuote.get(row.quoteId).push({ invoiceNumber: row.invoiceNumber, status: row.status, total: Number(row.total || 0), balance: Number(row.balance || 0), dueDate: row.dueDate || "" });
+  });
+  return quotes.map((quote) => ({ ...quote, invoiceSummary: byQuote.get(quote.id) || [] }));
+}
+
 function allowedQuoteStatusForRole(requestedStatus, existing, user) {
   const status = normalizeQuoteStatus(requestedStatus || existing?.status || "Brouillon");
   if (canManageDirectionScope(user)) return status;
-  const allowed = ["Brouillon", "En attente validation DG"];
-  if (allowed.includes(status)) return status;
-  throw new Error("Le commercial peut enregistrer un brouillon ou soumettre au DG, mais ne peut pas valider definitivement le devis");
+  const previous = normalizeQuoteStatus(existing?.status || "Brouillon");
+  if (status === previous) return status;
+  // Avant validation : brouillon ou soumission au DG uniquement.
+  if (["Brouillon", "En attente validation DG"].includes(status) && ["Brouillon", "En attente validation DG", "Correction demandee"].includes(previous)) return status;
+  // Apres validation par la Direction (prix figes) : envoi et reponse du client.
+  const followUp = { "Valide": ["Envoye au client", "Accepte", "Refuse"], "Envoye au client": ["Accepte", "Refuse"] };
+  if ((followUp[previous] || []).includes(status)) return status;
+  throw new Error("Seule la Direction valide, annule ou rouvre un devis. Apres validation, vous pouvez l'envoyer puis enregistrer la reponse du client.");
 }
 
 function normalizeQuoteNumber(value) {
