@@ -730,6 +730,11 @@ function roleCanManageDirectionScope() {
   return roleCanAdminUsers();
 }
 
+// Commercial et secrétariat saisissent et corrigent les rapports des techniciens (sans valider).
+function roleCanCorrectReports() {
+  return ["sales", "assistant"].includes(userBaseRole(state.user?.role));
+}
+
 function roleIsTechnician() {
   return userBaseRole(state.user?.role) === "technician";
 }
@@ -1242,7 +1247,7 @@ function renderShell() {
     {
       title: "Terrain & QR",
       items: [
-        { id: "new-report", label: "Nouveau rapport", visible: roleIsTechnician() },
+        { id: "new-report", label: "Nouveau rapport", visible: roleIsTechnician() || roleCanCorrectReports() },
         { href: "/terrain/", label: "Application terrain", visible: roleIsTechnician() || roleCanManageDirectionScope() },
         { id: "training", label: "Formation", visible: true },
         { id: "scrqr", label: "Référentiel QR", visible: true },
@@ -9339,7 +9344,7 @@ function reportCard(report) {
       </div>
       <div class="toolbar">
         ${statusActions.map((action) => `<button type="button" class="${escapeHtml(action.className)}" data-report-status="${escapeHtml(action.status)}" data-report-id="${escapeHtml(report.id)}">${escapeHtml(action.label)}</button>`).join("")}
-        ${!report.typeDetails?._mainReportId && !report.portalPublished && ["Brouillon", "Correction demandee"].includes(report.status) && (roleCanManageDirectionScope() || (roleIsTechnician() && report.canEdit)) ? `<button type="button" class="secondary" data-edit-report-content="${escapeHtml(report.id)}">Modifier le rapport</button>` : ""}
+        ${!report.typeDetails?._mainReportId && !report.portalPublished && ["Brouillon", "Correction demandee"].includes(report.status) && (roleCanManageDirectionScope() || roleCanCorrectReports() || (roleIsTechnician() && report.canEdit)) ? `<button type="button" class="secondary" data-edit-report-content="${escapeHtml(report.id)}">Modifier le rapport</button>` : ""}
         ${roleCanSeeCommercial() && !report.typeDetails?._mainReportId ? `<button type="button" class="secondary" data-toggle-portal-report="${escapeHtml(report.id)}" data-published="${report.portalPublished ? "1" : "0"}">${report.portalPublished ? "Masquer portail" : "Publier portail"}</button>` : ""}
         ${report.typeDetails?._mainReportId ? `<button type="button" class="secondary" data-view-report="${escapeHtml(report.typeDetails._mainReportId)}">Retour au rapport principal</button>` : `<button type="button" data-email-report="${escapeHtml(report.id)}">Envoyer email</button>`}
       </div>
@@ -9961,7 +9966,7 @@ function reportStatusActions(report) {
   if (roleIsTechnician() && report.canEdit && ["Brouillon", "Correction demandee"].includes(report.status)) {
     return [{ status: "Soumis validation", label: "Soumettre validation", className: "" }];
   }
-  if (roleCanManageDirectionScope() && ["Brouillon", "Correction demandee"].includes(report.status)) {
+  if ((roleCanManageDirectionScope() || (roleCanCorrectReports() && !report.typeDetails?._sourceReportIds)) && ["Brouillon", "Correction demandee"].includes(report.status)) {
     return [{ status: "Soumis validation", label: "Soumettre validation", className: "" }];
   }
   if (roleCanManageDirectionScope() && report.status === "Soumis validation") {

@@ -5145,7 +5145,7 @@ async function handleApi(req, res) {
     }
 
     if (pathname === "/api/reports" && req.method === "POST") {
-      if (!["technician", "manager", "admin", "super_admin"].includes(userBaseRole(user))) {
+      if (!["technician", "sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user))) {
         send(res, 403, { error: "Acces rapport terrain interdit pour ce role" });
         return;
       }
@@ -7689,12 +7689,20 @@ function getVisibleReport(reportId, user) {
   return report ? normalizeReport(report) : null;
 }
 
+function canCorrectReportsAsOffice(user) {
+  return ["sales", "assistant"].includes(userBaseRole(user));
+}
+
 function allowedReportStatusTransition(report, user, requestedStatus) {
   if (!reportStatuses.includes(requestedStatus)) return "";
   if (report.typeDetails?._mainReportId) return "";
   if (isTechnician(user) && report.technicianId === user.id) {
     const canSubmit = ["Brouillon", "Correction demandee"].includes(report.status) && requestedStatus === "Soumis validation";
     return canSubmit ? requestedStatus : "";
+  }
+  if (canCorrectReportsAsOffice(user)) {
+    // Le bureau peut seulement soumettre à validation un rapport qu'il a saisi ou corrigé.
+    return requestedStatus === "Soumis validation" && ["Brouillon", "Correction demandee"].includes(report.status) && !Array.isArray(report.typeDetails?._sourceReportIds) ? requestedStatus : "";
   }
   if (canManageDirectionScope(user)) {
     if (report.status === "Valide" && requestedStatus === "Correction demandee" && !portalPublicationState("report", report.id)) return requestedStatus;
@@ -11019,7 +11027,8 @@ function reportContentRevision(report) {
 
 function prepareReportContentEdit(report, body, user) {
   const role = userBaseRole(user);
-  if (!["manager", "admin", "super_admin"].includes(role) && !(role === "technician" && report.technicianId === user.id)) throw new Error("Modification non autorisée.");
+  // Le bureau (commercial, secrétariat) saisit et corrige les rapports des techniciens ; seule la Direction valide.
+  if (!["manager", "admin", "super_admin", "sales", "assistant"].includes(role) && !(role === "technician" && report.technicianId === user.id)) throw new Error("Modification non autorisée.");
   if (!["Brouillon", "Correction demandee"].includes(report.status) || report.typeDetails?._mainReportId || portalPublicationState("report", report.id)) throw new Error("Ce rapport est verrouillé. Modifiez le rapport principal en brouillon ou demandez une correction à la Direction.");
   if (body.editRevision !== reportContentRevision(report)) throw new Error("Le rapport a changé. Rouvrez-le avant de modifier.");
   const changes = {};
