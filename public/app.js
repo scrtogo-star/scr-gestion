@@ -8585,13 +8585,15 @@ function renderReports() {
           </tr>
         </thead>
         <tbody>
-          ${reports.length ? reports.map(reportWorkbenchRow).join("") : `<tr><td colspan="8"><div class="empty-table">Aucun rapport ne correspond aux filtres.</div></td></tr>`}
+          ${reports.length ? reportPageRows(reports).map(reportWorkbenchRow).join("") : `<tr><td colspan="8"><div class="empty-table">Aucun rapport ne correspond aux filtres.</div></td></tr>`}
         </tbody>
       </table>
+      <div class="report-pager" id="reportPager">${reportPagerHtml(reports)}</div>
     </section>
     ${selectedReport ? `<section class="report-detail-focus">${reportCard(selectedReport)}</section>` : ""}
   `;
   bindActionFilterClear();
+  bindReportPager();
   document.querySelector("#newReportFromWorkbench")?.addEventListener("click", () => {
     state.view = "new-report";
     renderShell();
@@ -8742,13 +8744,56 @@ function updateReportResults() {
   if (!table || state.view !== "reports") return;
   const reports = filteredReports();
   table.querySelector("tbody").innerHTML = reports.length
-    ? reports.map(reportWorkbenchRow).join("")
+    ? reportPageRows(reports).map(reportWorkbenchRow).join("")
     : `<tr><td colspan="8"><div class="empty-table">Aucun rapport ne correspond aux filtres.</div></td></tr>`;
+  const pager = document.querySelector("#reportPager");
+  if (pager) {
+    pager.innerHTML = reportPagerHtml(reports);
+    bindReportPager();
+  }
   document.querySelector("#reportResultCount").textContent = `${reports.length} résultat(s). Chaque ligne représente un rapport principal ou terrain existant.`;
   const bannerCount = document.querySelector(".action-filter-banner > div > span");
   if (bannerCount) bannerCount.textContent = `${reports.length} élément(s) affiché(s) sur ${state.reports.length}.`;
   document.querySelector(".report-detail-focus")?.remove();
   bindReportActions(table);
+}
+
+// La liste des rapports (plus de 1 200) s'affiche par pages de 25.
+const REPORTS_PER_PAGE = 25;
+let reportPagerFilterKey = "";
+
+function reportPageRows(reports) {
+  const key = [state.reportQuickFilter, state.reportSearch, state.reportStatusFilter, state.reportClientFilter, reports.length].join("|");
+  if (key !== reportPagerFilterKey) {
+    reportPagerFilterKey = key;
+    state.reportPage = 1;
+  }
+  const pages = Math.max(1, Math.ceil(reports.length / REPORTS_PER_PAGE));
+  state.reportPage = Math.min(Math.max(1, Number(state.reportPage) || 1), pages);
+  const start = (state.reportPage - 1) * REPORTS_PER_PAGE;
+  return reports.slice(start, start + REPORTS_PER_PAGE);
+}
+
+function reportPagerHtml(reports) {
+  const pages = Math.max(1, Math.ceil(reports.length / REPORTS_PER_PAGE));
+  if (pages <= 1) return "";
+  const page = state.reportPage || 1;
+  const first = (page - 1) * REPORTS_PER_PAGE + 1;
+  const last = Math.min(page * REPORTS_PER_PAGE, reports.length);
+  return `<span class="muted">${first}–${last} sur ${reports.length}</span>
+    <button type="button" class="secondary" data-report-page="-1" ${page <= 1 ? "disabled" : ""}>Précédent</button>
+    <span>Page ${page} / ${pages}</span>
+    <button type="button" class="secondary" data-report-page="1" ${page >= pages ? "disabled" : ""}>Suivant</button>`;
+}
+
+function bindReportPager() {
+  document.querySelectorAll("[data-report-page]").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.reportPage = (Number(state.reportPage) || 1) + Number(button.dataset.reportPage);
+      updateReportResults();
+      document.querySelector(".reports-workbench-table")?.scrollIntoView({ block: "start" });
+    });
+  });
 }
 
 function reportStageTabs() {
@@ -13812,7 +13857,7 @@ function bindFinancialDocumentList() {
       root.querySelector('[data-financial-page="-1"]').disabled = p.page <= 1;
       root.querySelector('[data-financial-page="1"]').disabled = !p.hasMore;
       const invoice = kind === "invoices";
-      results.innerHTML = `<div class="table-wrap financial-browser-table"><table class="modern-table"><thead><tr><th>Numéro</th><th>Client</th><th>Objet / Référence</th><th>Date</th><th>${invoice?"Échéance":"Validité"}</th><th>Total TTC</th>${invoice?"<th>Solde</th>":""}<th>Statut</th><th>Actions</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${escapeHtml(row.invoiceNumber || row.quoteNumber)}</strong></td><td>${escapeHtml(row.client)}</td><td>${escapeHtml(row.subject)}<div class="muted">${escapeHtml(row.clientReference || "")}</div></td><td>${escapeHtml(formatDate(row.issueDate || row.quoteDate || row.createdAt))}</td><td>${escapeHtml(formatDate(invoice ? row.dueDate : row.validUntil))}</td><td>${invoice ? formatMoney(row.total) : quoteAmountLabel(row)}</td>${invoice?`<td>${formatMoney(row.balance)}</td>`:""}<td>${financialStatusPill(row.status)}</td><td><div class="row-actions"><button type="button" class="secondary" data-financial-open="${escapeHtml(row.id)}">Ouvrir</button><button type="button" class="secondary" data-financial-pdf="${escapeHtml(row.id)}">PDF</button></div></td></tr>`).join("") || `<tr><td colspan="9">Aucun document ne correspond aux filtres.</td></tr>`}</tbody></table></div>`;
+      results.innerHTML = `<div class="table-wrap financial-browser-table"><table class="modern-table"><thead><tr><th>Numéro</th><th>Client</th><th>Statut</th><th>${invoice?"Total / solde":"Total TTC"}</th><th>Date / ${invoice?"échéance":"validité"}</th><th>Objet / Référence</th><th>Actions</th></tr></thead><tbody>${rows.map(row=>`<tr><td><strong>${escapeHtml(row.invoiceNumber || row.quoteNumber)}</strong></td><td>${escapeHtml(row.client)}</td><td>${financialStatusPill(row.status)}</td><td class="nowrap"><strong>${invoice ? formatMoney(row.total) : quoteAmountLabel(row)}</strong>${invoice ? `<div class="muted">${Number(row.balance) > 0 ? `reste ${formatMoney(row.balance)}` : "soldée"}</div>` : ""}</td><td class="nowrap">${escapeHtml(formatDate(row.issueDate || row.quoteDate || row.createdAt))}<div class="muted">${invoice ? "éch." : "valide"} ${escapeHtml(formatDate(invoice ? row.dueDate : row.validUntil))}</div></td><td><div class="clamp-2" title="${escapeHtml(row.subject)}">${escapeHtml(row.subject)}</div><div class="muted clamp-1" title="${escapeHtml(row.clientReference || "")}">${escapeHtml(row.clientReference || "")}</div></td><td><div class="row-actions"><button type="button" class="secondary" data-financial-open="${escapeHtml(row.id)}">Ouvrir</button><button type="button" class="secondary" data-financial-pdf="${escapeHtml(row.id)}">PDF</button></div></td></tr>`).join("") || `<tr><td colspan="7">Aucun document ne correspond aux filtres.</td></tr>`}</tbody></table></div>`;
       const table = results.querySelector(".financial-browser-table");
       if (!invoice) {
         results.querySelectorAll("[data-financial-open]").forEach(button => {
@@ -16919,7 +16964,8 @@ async function previewUserEmployeePhoto(event) {
 }
 
 function formatMoney(value) {
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "XOF", maximumFractionDigits: 2 }).format(value);
+  // Le franc CFA n'a pas de centimes : affichage arrondi à l'unité.
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "XOF", maximumFractionDigits: 0 }).format(value);
 }
 
 function formatDateTime(value) {

@@ -7617,3 +7617,75 @@ a.quick-action {
 #clientDocumentList td:first-child { overflow-wrap: anywhere; white-space: normal; max-width: 340px; }
 #clientDocumentList td:last-child { white-space: normal; }
 #clientDocumentList td:last-child button { margin: 4px 0 4px 12px; }
+
+/* ===== Ergonomie des tableaux et chiffres — 10 décembre 2026 ===== */
+/* Montants des cartes : jamais coupés, taille adaptée aux grands montants FCFA. */
+.accounting-kpi > div { min-width: 0; }
+.accounting-kpi strong {
+  font-size: clamp(1rem, 1.3vw, 1.18rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.accounting-kpi small,
+.accounting-kpi em { overflow-wrap: anywhere; }
+
+/* Tableaux : alignement en haut, colonne Actions toujours visible à droite. */
+.table-wrap td { vertical-align: top; }
+.table-wrap table th:last-child,
+.table-wrap table td:last-child,
+.reports-workbench-table th:last-child,
+.reports-workbench-table td:last-child {
+  position: sticky;
+  right: 0;
+  background: #ffffff;
+  box-shadow: -8px 0 8px -8px rgba(15, 23, 42, 0.18);
+  z-index: 1;
+}
+.table-wrap table tbody tr.selected-row td:last-child,
+.reports-workbench-table tbody tr.selected-row td:last-child { background: inherit; }
+
+/* Textes longs (objet, désignation) : 2 lignes, texte complet au survol. */
+.clamp-2 {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 260px;
+  min-width: 150px;
+}
+.clamp-1 {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nowrap { white-space: nowrap; }
+.table-wrap td:last-child .row-actions,
+.reports-workbench-table td:last-child .row-actions {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.table-wrap td:last-child button,
+.reports-workbench-table td:last-child button { white-space: nowrap; word-break: keep-all; }
+
+/* Noms de clients et de sites : complets, sur 2 lignes si besoin. */
+.entity-cell strong,
+.table-main-line {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+/* Pagination de la liste des rapports. */
+.report-pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 0; }
+
+/* Liste devis / factures : compacte pour tenir sur un portable de 1366 px. */
+.financial-browser-table th,
+.financial-browser-table td { padding: 10px 10px; }
+.financial-browser-table td:nth-child(2) { white-space: normal; min-width: 110px; max-width: 150px; }
+.financial-browser-table .clamp-2,
+.financial-browser-table .clamp-1 { max-width: 220px; min-width: 140px; }
