@@ -3843,7 +3843,7 @@ async function notifyClientRequest(request) {
 }
 
 function canManagePortal(user) {
-  return ["sales", "manager", "admin", "super_admin"].includes(userBaseRole(user));
+  return ["sales", "assistant", "manager", "admin", "super_admin"].includes(userBaseRole(user));
 }
 
 function portalPreviewUser(actor, userId, pathname, method) {
@@ -7689,6 +7689,23 @@ function getVisibleReport(reportId, user) {
   return report ? normalizeReport(report) : null;
 }
 
+// Délégation décidée par la Direction le 10/12/2026 : le bureau valide dans son
+// domaine jusqu'à 1 000 000 FCFA TTC ; au-delà, et pour les annulations, la
+// gestion des utilisateurs et les suppressions, la Direction reste seule.
+const DELEGATED_VALIDATION_LIMIT_FCFA = 1000000;
+
+function canValidateQuotesAsOffice(user) {
+  return ["sales", "assistant"].includes(userBaseRole(user));
+}
+
+function canValidateInvoicesAsOffice(user) {
+  return ["accountant", "assistant"].includes(userBaseRole(user));
+}
+
+function withinDelegatedLimit(total) {
+  return Number(total || 0) <= DELEGATED_VALIDATION_LIMIT_FCFA;
+}
+
 function canCorrectReportsAsOffice(user) {
   return ["sales", "assistant"].includes(userBaseRole(user));
 }
@@ -7700,11 +7717,7 @@ function allowedReportStatusTransition(report, user, requestedStatus) {
     const canSubmit = ["Brouillon", "Correction demandee"].includes(report.status) && requestedStatus === "Soumis validation";
     return canSubmit ? requestedStatus : "";
   }
-  if (canCorrectReportsAsOffice(user)) {
-    // Le bureau peut seulement soumettre à validation un rapport qu'il a saisi ou corrigé.
-    return requestedStatus === "Soumis validation" && ["Brouillon", "Correction demandee"].includes(report.status) && !Array.isArray(report.typeDetails?._sourceReportIds) ? requestedStatus : "";
-  }
-  if (canManageDirectionScope(user)) {
+  if (canManageDirectionScope(user) || canCorrectReportsAsOffice(user)) {
     if (report.status === "Valide" && requestedStatus === "Correction demandee" && !portalPublicationState("report", report.id)) return requestedStatus;
     if (Array.isArray(report.typeDetails?._sourceReportIds) && ["Brouillon", "Correction demandee"].includes(report.status) && requestedStatus === "Valide") return requestedStatus;
     if (["Valide", "Correction demandee"].includes(requestedStatus) && report.status === "Soumis validation") return requestedStatus;
@@ -11219,11 +11232,15 @@ function withQuotePayments(quotes) {
   return quotes.map((quote) => ({ ...quote, invoiceSummary: byQuote.get(quote.id) || [] }));
 }
 
-function allowedQuoteStatusForRole(requestedStatus, existing, user) {
+function allowedQuoteStatusForRole(requestedStatus, existing, user, total = existing?.total) {
   const status = normalizeQuoteStatus(requestedStatus || existing?.status || "Brouillon");
   if (canManageDirectionScope(user)) return status;
   const previous = normalizeQuoteStatus(existing?.status || "Brouillon");
   if (status === previous) return status;
+  if (status === "Valide" && ["Brouillon", "En attente validation DG"].includes(previous) && canValidateQuotesAsOffice(user)) {
+    if (withinDelegatedLimit(total)) return status;
+    throw new Error("Devis au-dessus de 1 000 000 FCFA TTC : validation par la Direction. Soumettez-le au DG.");
+  }
   // Avant validation : brouillon ou soumission au DG uniquement.
   if (["Brouillon", "En attente validation DG"].includes(status) && ["Brouillon", "En attente validation DG", "Correction demandee"].includes(previous)) return status;
   // Apres validation par la Direction (prix figes) : envoi et reponse du client.
@@ -11344,7 +11361,7 @@ function buildQuote(body, existing = null, user = null) {
     ? normalizeQuoteNumber(requestedQuoteNumber)
     : existing?.quoteNumber || nextQuoteNumber();
   assertUniqueQuoteNumber(quoteNumber, existing?.id || "");
-  const status = allowedQuoteStatusForRole(body.status, existing, user);
+  const status = allowedQuoteStatusForRole(body.status, existing, user, total);
   const variantNames = quoteVariants.names(lines);
   const variantConditions = quoteVariants.cleanConditions(body.variantConditions ?? existing?.variantConditions ?? [], lines);
   if (frozen && JSON.stringify(variantConditions) !== JSON.stringify(quoteVariants.cleanConditions(existing?.variantConditions || [], existing.lines))) throw new Error('Les conditions des variantes sont figées. Créez une version corrigée.');
@@ -11464,7 +11481,7 @@ function buildInvoice(body, existing = null, user = null) {
   const paymentPercent = total ? Math.min(100, (paidAmount / total) * 100) : 0;
   const depositDate = String(body.depositDate || existing?.depositDate || "").slice(0, 10);
   const receivedDate = String(body.receivedDate || existing?.receivedDate || "").slice(0, 10);
-  const requestedStatus = allowedInvoiceStatusForRole(body.status || existing?.status || "Brouillon", existing, user);
+  const requestedStatus = allowedInvoiceStatusForRole(body.status || existing?.status || "Brouillon", existing, user, total);
   const status = invoiceStatusFrom(requestedStatus, balance, String(body.dueDate || existing?.dueDate || ""), paidAmount, depositDate);
   const preparedByName = String(body.preparedByName ?? existing?.preparedByName ?? financialUserName(user)).trim().slice(0, 120);
   const preparedByFunction = String(body.preparedByFunction ?? existing?.preparedByFunction ?? financialUserFunction(user)).trim().slice(0, 120);
@@ -11774,9 +11791,15 @@ function normalizeInvoiceStatus(status) {
   return invoiceStatuses.includes(cleaned) ? cleaned : "Brouillon";
 }
 
-function allowedInvoiceStatusForRole(requestedStatus, existing, user) {
+function allowedInvoiceStatusForRole(requestedStatus, existing, user, total = existing?.total) {
   const status = normalizeInvoiceStatus(requestedStatus || existing?.status || "Brouillon");
   if (canManageDirectionScope(user)) return status;
+  const delegatedFrom = ["Brouillon", "En attente validation", "Correction demandee"];
+  if (canValidateInvoicesAsOffice(user) && ["Validee", "Correction demandee"].includes(status) && (!existing || delegatedFrom.includes(existing.status))) {
+    if (status === "Correction demandee" && !existing) throw new Error("Une nouvelle facture commence en brouillon.");
+    if (status === "Correction demandee" || withinDelegatedLimit(total)) return status;
+    throw new Error("Facture au-dessus de 1 000 000 FCFA TTC : validation par la Direction. Soumettez-la.");
+  }
   if (!existing) {
     if (["Brouillon", "En attente validation"].includes(status)) return status;
     throw new Error("La comptabilite peut creer un brouillon ou soumettre la facture, mais la validation reste reservee a la Direction");

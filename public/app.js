@@ -731,6 +731,15 @@ function roleCanManageDirectionScope() {
 }
 
 // Commercial et secrétariat saisissent et corrigent les rapports des techniciens (sans valider).
+// Délégation (10/12/2026) : le bureau valide dans son domaine jusqu'à 1 000 000 FCFA TTC.
+const DELEGATED_VALIDATION_LIMIT_FCFA = 1000000;
+function roleCanValidateQuotesAsOffice() {
+  return ["sales", "assistant"].includes(userBaseRole(state.user?.role));
+}
+function roleCanValidateInvoicesAsOffice() {
+  return ["accountant", "assistant"].includes(userBaseRole(state.user?.role));
+}
+
 function roleCanCorrectReports() {
   return ["sales", "assistant"].includes(userBaseRole(state.user?.role));
 }
@@ -9957,19 +9966,20 @@ function reportStatusLabel(status) {
 
 function reportStatusActions(report) {
   if (report.typeDetails?._mainReportId) return [];
-  if (roleCanManageDirectionScope() && report.status === "Valide" && !report.portalPublished) {
+  const canValidateReports = roleCanManageDirectionScope() || roleCanCorrectReports();
+  if (canValidateReports && report.status === "Valide" && !report.portalPublished) {
     return [{ status: "Correction demandee", label: "Rouvrir pour correction", className: "secondary" }];
   }
-  if (roleCanManageDirectionScope() && report.typeDetails?._globalValidation && ["Brouillon", "Correction demandee"].includes(report.status)) {
+  if (canValidateReports && report.typeDetails?._globalValidation && ["Brouillon", "Correction demandee"].includes(report.status)) {
     return [{ status: "Valide", label: "Valider l'intervention", className: "" }];
   }
   if (roleIsTechnician() && report.canEdit && ["Brouillon", "Correction demandee"].includes(report.status)) {
     return [{ status: "Soumis validation", label: "Soumettre validation", className: "" }];
   }
-  if ((roleCanManageDirectionScope() || (roleCanCorrectReports() && !report.typeDetails?._sourceReportIds)) && ["Brouillon", "Correction demandee"].includes(report.status)) {
+  if (canValidateReports && ["Brouillon", "Correction demandee"].includes(report.status)) {
     return [{ status: "Soumis validation", label: "Soumettre validation", className: "" }];
   }
-  if (roleCanManageDirectionScope() && report.status === "Soumis validation") {
+  if (canValidateReports && report.status === "Soumis validation") {
     return [
       { status: "Valide", label: "Valider", className: "" },
       { status: "Correction demandee", label: "Demander correction", className: "secondary" }
@@ -11287,6 +11297,7 @@ function quoteBuilderHtml() {
             <button type="submit" data-quote-status="Brouillon">Enregistrer le brouillon</button>
             <button type="submit" class="secondary" data-quote-status="En attente validation DG">Soumettre à validation</button>
             ${canValidateQuote ? `<button type="submit" class="secondary" data-quote-status="Valide">Valider</button><button type="submit" class="secondary" data-quote-status="Envoye au client">Envoyer au client</button><button type="submit" class="secondary" data-quote-status="Accepte">Accepté</button><button type="submit" class="secondary" data-quote-status="Refuse">Refusé</button>` : ""}
+            ${!canValidateQuote && roleCanValidateQuotesAsOffice() && ["Brouillon", "En attente validation DG"].includes(currentStatus) ? `<button type="submit" class="secondary" data-quote-status="Valide" title="Jusqu'à 1 000 000 FCFA TTC ; au-delà, soumettre au DG">Valider (≤ 1 M FCFA)</button>` : ""}
             ${!canValidateQuote && currentStatus === "Valide" ? `<button type="submit" class="secondary" data-quote-status="Envoye au client">Envoyer au client</button>` : ""}
             ${!canValidateQuote && ["Valide", "Envoye au client"].includes(currentStatus) ? `<button type="submit" class="secondary" data-quote-status="Accepte">Accepté par le client</button><button type="submit" class="secondary" data-quote-status="Refuse">Refusé par le client</button>` : ""}
           </div>
@@ -12314,6 +12325,7 @@ function invoiceBuilderHtml() {
             <button type="submit" data-invoice-status="Brouillon">Enregistrer le brouillon</button>
             <button type="submit" class="secondary" data-invoice-status="En attente validation">Soumettre à validation</button>
             ${canValidateInvoice ? `<button type="submit" class="secondary" data-invoice-status="Validee">Valider la facture</button><button type="submit" class="secondary" data-invoice-status="Correction demandee">Demander correction</button><button type="submit" class="secondary" data-invoice-status="Annulee">Annuler</button>` : ""}
+            ${!canValidateInvoice && roleCanValidateInvoicesAsOffice() && (!invoice || ["Brouillon", "En attente validation", "Correction demandee"].includes(invoice.status)) ? `<button type="submit" class="secondary" data-invoice-status="Validee" title="Jusqu'à 1 000 000 FCFA TTC ; au-delà, soumettre à la Direction">Valider (≤ 1 M FCFA)</button>${invoice ? `<button type="submit" class="secondary" data-invoice-status="Correction demandee">Demander correction</button>` : ""}` : ""}
           </div>
           ${invoice ? financialHistoryHtml("Historique facture", invoice.history) : ""}
         </aside>
